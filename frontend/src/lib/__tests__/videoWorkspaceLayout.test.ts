@@ -7,15 +7,19 @@ import {
   collectSplitLeafKeys,
   computePipMovableBounds,
   computeWorkspaceGeometry,
+  createEmptyLayoutHistory,
   createInitialWorkspaceLayout,
   enterFocusMode,
   exitFocusMode,
   hidePipCamera,
   loadSavedWorkspaceLayout,
+  MAX_LAYOUT_HISTORY,
   movePipToCorner,
   movePipToPosition,
   PIP_EDGE_MARGIN_PX,
   PIP_MAGNET_THRESHOLD_PX,
+  pushLayoutHistory,
+  redoLayoutHistory,
   resizePipWidth,
   resolveCachedCameraAspectRatio,
   restoreHiddenCamera,
@@ -23,6 +27,7 @@ import {
   snapPipPixelPosition,
   snapSplitRatio,
   swapPipWithMain,
+  undoLayoutHistory,
   updateSplitRatio,
 } from "@/lib/videoWorkspaceLayout";
 import { TILE_HEADER_HEIGHT_PX } from "@/lib/cameraLayout";
@@ -417,5 +422,47 @@ describe("videoWorkspaceLayout", () => {
     expect(loaded).not.toBeNull();
     expect(loaded?.focus?.pips.pip_1?.xPct).toBeCloseTo(0.85, 5);
     expect(loaded?.focus?.pips.pip_2?.xPct).toBeCloseTo(0.72, 5);
+  });
+
+  it("pushes, undoes, redoes, and caps workspace layout history", () => {
+    const keys = ["cam_a", "cam_b"];
+    const base = createInitialWorkspaceLayout(keys, 1000, 600);
+    const focused = enterFocusMode(base, "cam_a", keys);
+    const moved = movePipToPosition(focused, "cam_b", 0.3, 0.4);
+
+    let history = createEmptyLayoutHistory();
+    expect(undoLayoutHistory(history, base)).toBeNull();
+    expect(redoLayoutHistory(history, base)).toBeNull();
+
+    history = pushLayoutHistory(history, base, focused);
+    history = pushLayoutHistory(history, focused, moved);
+    expect(history.past).toHaveLength(2);
+    expect(history.future).toHaveLength(0);
+
+    const undo1 = undoLayoutHistory(history, moved);
+    expect(undo1).not.toBeNull();
+    expect(undo1?.layout).toBe(focused);
+    expect(undo1?.history.past).toHaveLength(1);
+    expect(undo1?.history.future).toHaveLength(1);
+
+    const undo2 = undoLayoutHistory(undo1!.history, undo1!.layout);
+    expect(undo2?.layout).toBe(base);
+
+    const redo1 = redoLayoutHistory(undo2!.history, undo2!.layout);
+    expect(redo1?.layout).toBe(focused);
+
+    // New push clears future
+    const branched = pushLayoutHistory(undo1!.history, focused, base);
+    expect(branched.future).toHaveLength(0);
+
+    // Cap at MAX_LAYOUT_HISTORY
+    let capped = createEmptyLayoutHistory();
+    let prev = base;
+    for (let i = 0; i < MAX_LAYOUT_HISTORY + 5; i += 1) {
+      const next = movePipToPosition(focused, "cam_b", (i % 10) / 10, 0.5);
+      capped = pushLayoutHistory(capped, prev, next);
+      prev = next;
+    }
+    expect(capped.past).toHaveLength(MAX_LAYOUT_HISTORY);
   });
 });

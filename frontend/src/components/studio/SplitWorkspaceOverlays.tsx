@@ -11,21 +11,17 @@ import type { CameraInfo } from "@/types/rovon";
 export const WORKSPACE_TOP_BAR_HEIGHT_PX = 32;
 
 export function resolveDropZoneFromPointer(
-  localX: number,
+  _localX: number,
   localY: number,
-  width: number,
+  _width: number,
   height: number,
 ): DropZone {
-  if (width <= 0 || height <= 0) {
+  if (height <= 0) {
     return "center";
   }
-  const nx = localX / width;
   const ny = localY / height;
-
-  if (nx < 0.3) return "left";
-  if (nx > 0.7) return "right";
-  if (ny < 0.3) return "top";
-  if (ny > 0.7) return "bottom";
+  if (ny < 0.18) return "top";
+  if (ny > 0.82) return "bottom";
   return "center";
 }
 
@@ -54,10 +50,10 @@ function getDropHighlightStyle(
       };
     case "center":
       return {
-        left: rect.left + Math.round(rect.width * 0.15),
-        top: rect.top + Math.round(rect.height * 0.15),
-        width: Math.round(rect.width * 0.7),
-        height: Math.round(rect.height * 0.7),
+        left: rect.left + 8,
+        top: rect.top + 8,
+        width: Math.max(0, rect.width - 16),
+        height: Math.max(0, rect.height - 16),
       };
   }
 }

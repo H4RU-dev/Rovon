@@ -1174,3 +1174,66 @@ export function computeWorkspaceGeometry(params: {
 
   return { rects, dividers };
 }
+
+export const MAX_LAYOUT_HISTORY = 30;
+
+export interface WorkspaceLayoutHistory {
+  past: VideoWorkspaceLayout[];
+  future: VideoWorkspaceLayout[];
+}
+
+export function createEmptyLayoutHistory(): WorkspaceLayoutHistory {
+  return { past: [], future: [] };
+}
+
+export function pushLayoutHistory(
+  history: WorkspaceLayoutHistory,
+  previousLayout: VideoWorkspaceLayout,
+  nextLayout: VideoWorkspaceLayout,
+): WorkspaceLayoutHistory {
+  if (previousLayout === nextLayout) {
+    return history;
+  }
+  const nextPast =
+    history.past.length >= MAX_LAYOUT_HISTORY
+      ? [...history.past.slice(history.past.length - MAX_LAYOUT_HISTORY + 1), previousLayout]
+      : [...history.past, previousLayout];
+  return {
+    past: nextPast,
+    future: [],
+  };
+}
+
+export function undoLayoutHistory(
+  history: WorkspaceLayoutHistory,
+  currentLayout: VideoWorkspaceLayout,
+): { layout: VideoWorkspaceLayout; history: WorkspaceLayoutHistory } | null {
+  if (history.past.length === 0) {
+    return null;
+  }
+  const previous = history.past[history.past.length - 1];
+  return {
+    layout: previous,
+    history: {
+      past: history.past.slice(0, -1),
+      future: [currentLayout, ...history.future].slice(0, MAX_LAYOUT_HISTORY),
+    },
+  };
+}
+
+export function redoLayoutHistory(
+  history: WorkspaceLayoutHistory,
+  currentLayout: VideoWorkspaceLayout,
+): { layout: VideoWorkspaceLayout; history: WorkspaceLayoutHistory } | null {
+  if (history.future.length === 0) {
+    return null;
+  }
+  const next = history.future[0];
+  return {
+    layout: next,
+    history: {
+      past: [...history.past, currentLayout].slice(-MAX_LAYOUT_HISTORY),
+      future: history.future.slice(1),
+    },
+  };
+}

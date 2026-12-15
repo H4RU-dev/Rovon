@@ -26,6 +26,7 @@ import {
   clearSavedWorkspaceLayout,
   computePipMovableBounds,
   computeWorkspaceGeometry,
+  createEmptyLayoutHistory,
   createInitialWorkspaceLayout,
   type DropZone,
   enterFocusMode,
@@ -34,6 +35,8 @@ import {
   loadSavedWorkspaceLayout,
   movePipToPosition,
   type PipCorner,
+  pushLayoutHistory,
+  redoLayoutHistory,
   resizePipWidth,
   resolveCachedCameraAspectRatio,
   restoreHiddenCamera,
@@ -41,8 +44,10 @@ import {
   snapPipPixelPosition,
   type SplitDividerRect,
   swapPipWithMain,
+  undoLayoutHistory,
   updateSplitRatio,
   type VideoWorkspaceLayout,
+  type WorkspaceLayoutHistory,
 } from "@/lib/videoWorkspaceLayout";
 import type { CameraInfo, ResolvedClip } from "@/types/rovon";
 
@@ -64,6 +69,7 @@ type ActiveInteraction =
       direction: "horizontal" | "vertical";
       containerOrigin: number;
       containerSpan: number;
+      startLayout: VideoWorkspaceLayout;
     }
   | {
       kind: "header-drag";
@@ -81,6 +87,7 @@ type ActiveInteraction =
       startTop: number;
       pipWidth: number;
       pipHeight: number;
+      startLayout: VideoWorkspaceLayout;
       activated: boolean;
     }
   | {
@@ -89,6 +96,7 @@ type ActiveInteraction =
       handleCorner: PipCorner;
       startX: number;
       startWidthPx: number;
+      startLayout: VideoWorkspaceLayout;
     };
 
 const DRAG_ACTIVATION_THRESHOLD_PX = 5;
@@ -193,9 +201,71 @@ function CameraGridInner({
   const layoutRef = useRef(activeLayoutState.layout);
   layoutRef.current = activeLayoutState.layout;
 
+  const layoutHistoryRef = useRef<WorkspaceLayoutHistory>(createEmptyLayoutHistory());
+
   useEffect(() => {
     setSoloCameraKey(null);
+    layoutHistoryRef.current = createEmptyLayoutHistory();
   }, [cameraComboKey]);
+
+  useEffect(() => {
+    if (!canManageLayout) {
+      return;
+    }
+    const handleWorkspaceKeyDown = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const container = panelRef.current;
+      if (!container || !container.contains(document.activeElement)) {
+        return;
+      }
+      const lowerKey = event.key.toLowerCase();
+      if (lowerKey === "z" && !event.shiftKey) {
+        const result = undoLayoutHistory(layoutHistoryRef.current, layoutRef.current);
+        if (!result) return;
+        event.preventDefault();
+        event.stopPropagation();
+        layoutHistoryRef.current = result.history;
+        layoutRef.current = result.layout;
+        setWorkspaceState({
+          comboKey: cameraComboKey,
+          layout: result.layout,
+          isCustom: true,
+        });
+        saveWorkspaceLayout(cameraKeys, result.layout);
+        return;
+      }
+      if ((lowerKey === "y" && !event.shiftKey) || (lowerKey === "z" && event.shiftKey)) {
+        const result = redoLayoutHistory(layoutHistoryRef.current, layoutRef.current);
+        if (!result) return;
+        event.preventDefault();
+        event.stopPropagation();
+        layoutHistoryRef.current = result.history;
+        layoutRef.current = result.layout;
+        setWorkspaceState({
+          comboKey: cameraComboKey,
+          layout: result.layout,
+          isCustom: true,
+        });
+        saveWorkspaceLayout(cameraKeys, result.layout);
+      }
+    };
+    window.addEventListener("keydown", handleWorkspaceKeyDown, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", handleWorkspaceKeyDown, { capture: true });
+    };
+  }, [cameraComboKey, cameraKeys, canManageLayout]);
 
   useEffect(() => {
     if (!soloCameraKey) {
@@ -214,6 +284,14 @@ function CameraGridInner({
 
   const commitLayout = useCallback(
     (nextLayout: VideoWorkspaceLayout, persist = true) => {
+      if (persist && nextLayout !== layoutRef.current) {
+        layoutHistoryRef.current = pushLayoutHistory(
+          layoutHistoryRef.current,
+          layoutRef.current,
+          nextLayout,
+        );
+      }
+      layoutRef.current = nextLayout;
       setWorkspaceState({
         comboKey: cameraComboKey,
         layout: nextLayout,
@@ -347,7 +425,7 @@ function CameraGridInner({
           interaction.startLeft + dx,
           interaction.startTop + dy,
           bounds,
-          event.altKey,
+          event.shiftKey || event.altKey,
         );
         const nextLayout = movePipToPosition(
           layoutRef.current,
@@ -397,6 +475,13 @@ function CameraGridInner({
         interaction.kind === "pip-resize" ||
         (interaction.kind === "pip-move" && interaction.activated)
       ) {
+        if (layoutRef.current !== interaction.startLayout) {
+          layoutHistoryRef.current = pushLayoutHistory(
+            layoutHistoryRef.current,
+            interaction.startLayout,
+            layoutRef.current,
+          );
+        }
         saveWorkspaceLayout(cameraKeys, layoutRef.current);
         return;
       }
@@ -484,9 +569,23 @@ function CameraGridInner({
     setSoloCameraKey(null);
     const width = panelSizeRef.current?.width ?? 1280;
     const height = panelSizeRef.current?.height ?? 720;
+    const initialLayout = createInitialWorkspaceLayout(
+      cameraKeys,
+      width,
+      height,
+      aspectRatios,
+    );
+    if (initialLayout !== layoutRef.current) {
+      layoutHistoryRef.current = pushLayoutHistory(
+        layoutHistoryRef.current,
+        layoutRef.current,
+        initialLayout,
+      );
+      layoutRef.current = initialLayout;
+    }
     setWorkspaceState({
       comboKey: cameraComboKey,
-      layout: createInitialWorkspaceLayout(cameraKeys, width, height, aspectRatios),
+      layout: initialLayout,
       isCustom: false,
     });
   }, [aspectRatios, cameraComboKey, cameraKeys]);
@@ -501,6 +600,7 @@ function CameraGridInner({
         direction: divider.direction,
         containerOrigin: divider.containerOrigin,
         containerSpan: divider.containerSpan,
+        startLayout: layoutRef.current,
       };
     },
     [],
@@ -524,6 +624,7 @@ function CameraGridInner({
   const handlePipDragStart = useCallback(
     (cameraKey: string, event: ReactPointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) return;
+      event.preventDefault();
       const rect = geometryRef.current.rects[cameraKey];
       if (!rect) return;
       interactionRef.current = {
@@ -535,6 +636,7 @@ function CameraGridInner({
         startTop: rect.top,
         pipWidth: rect.width,
         pipHeight: rect.height,
+        startLayout: layoutRef.current,
         activated: false,
       };
     },
@@ -556,6 +658,7 @@ function CameraGridInner({
         handleCorner,
         startX: event.clientX,
         startWidthPx: rect?.width ?? 240,
+        startLayout: layoutRef.current,
       };
     },
     [],
@@ -575,7 +678,9 @@ function CameraGridInner({
   return (
     <div
       ref={panelRef}
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-neutral-900"
+      tabIndex={-1}
+      onPointerDown={() => panelRef.current?.focus({ preventScroll: true })}
+      className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-neutral-900 focus:outline-none"
     >
       {canManageLayout && !isLoadingMetadata && (
         <WorkspaceTopBar
