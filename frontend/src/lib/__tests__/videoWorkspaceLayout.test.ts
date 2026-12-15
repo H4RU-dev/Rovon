@@ -5,6 +5,7 @@ import {
   clearAspectRatioCache,
   clearSavedWorkspaceLayout,
   collectSplitLeafKeys,
+  computePipMovableBounds,
   computeWorkspaceGeometry,
   createInitialWorkspaceLayout,
   enterFocusMode,
@@ -12,14 +13,19 @@ import {
   hidePipCamera,
   loadSavedWorkspaceLayout,
   movePipToCorner,
+  movePipToPosition,
+  PIP_EDGE_MARGIN_PX,
+  PIP_MAGNET_THRESHOLD_PX,
   resizePipWidth,
   resolveCachedCameraAspectRatio,
   restoreHiddenCamera,
   saveWorkspaceLayout,
+  snapPipPixelPosition,
   snapSplitRatio,
   swapPipWithMain,
   updateSplitRatio,
 } from "@/lib/videoWorkspaceLayout";
+import { TILE_HEADER_HEIGHT_PX } from "@/lib/cameraLayout";
 import { installMockWindowStorage, type MockWindowStorageHandle } from "@/test/mockWindowStorage";
 
 describe("videoWorkspaceLayout", () => {
@@ -311,5 +317,105 @@ describe("videoWorkspaceLayout", () => {
     saveWorkspaceLayout(keys, layout);
     clearSavedWorkspaceLayout(keys);
     expect(loadSavedWorkspaceLayout(keys)).toBeNull();
+  });
+
+  it("keeps top-right PiP below the main tile header bar in focus mode", () => {
+    const fourKeys = ["cam_a", "cam_b", "cam_c", "cam_d"];
+    const layout = enterFocusMode(
+      createInitialWorkspaceLayout(fourKeys, 1000, 600),
+      "cam_a",
+      fourKeys,
+    );
+    // cam_d is assigned to top-right by default
+    expect(layout.focus?.pips.cam_d?.corner).toBe("top-right");
+
+    const topOffset = 28;
+    const geom = computeWorkspaceGeometry({
+      containerWidth: 1000,
+      containerHeight: 600,
+      topOffset,
+      layout,
+      soloCameraKey: null,
+      cameraKeys: fourKeys,
+    });
+    const topRightPip = geom.rects.cam_d;
+    expect(topRightPip).toBeDefined();
+    expect(topRightPip.top).toBeGreaterThanOrEqual(
+      topOffset + TILE_HEADER_HEIGHT_PX + PIP_EDGE_MARGIN_PX,
+    );
+  });
+
+  it("snaps PiP pixel position to all 4 edges within threshold and skips snap when disabled", () => {
+    const bounds = computePipMovableBounds({
+      containerWidth: 1000,
+      containerHeight: 600,
+      topOffset: 28,
+      pipWidth: 200,
+      pipHeight: 150,
+    });
+    expect(bounds.minY).toBe(28 + TILE_HEADER_HEIGHT_PX + PIP_EDGE_MARGIN_PX);
+
+    // Within threshold of top-left corner -> snaps to (minX, minY)
+    const snappedTL = snapPipPixelPosition(
+      bounds.minX + PIP_MAGNET_THRESHOLD_PX,
+      bounds.minY + PIP_MAGNET_THRESHOLD_PX - 1,
+      bounds,
+    );
+    expect(snappedTL.left).toBe(bounds.minX);
+    expect(snappedTL.top).toBe(bounds.minY);
+    expect(snappedTL.xPct).toBe(0);
+    expect(snappedTL.yPct).toBe(0);
+
+    // Within threshold of right edge, mid-height -> snaps X to maxX, keeps Y free
+    const midY = Math.round((bounds.minY + bounds.maxY) / 2);
+    const snappedRight = snapPipPixelPosition(bounds.maxX - 10, midY, bounds);
+    expect(snappedRight.left).toBe(bounds.maxX);
+    expect(snappedRight.top).toBe(midY);
+    expect(snappedRight.xPct).toBe(1);
+
+    // Outside threshold -> stays un-snapped
+    const free = snapPipPixelPosition(bounds.minX + 50, bounds.minY + 50, bounds);
+    expect(free.left).toBe(bounds.minX + 50);
+    expect(free.top).toBe(bounds.minY + 50);
+
+    // disableSnap = true (Alt held) -> does not snap even inside threshold
+    const altFree = snapPipPixelPosition(
+      bounds.minX + 5,
+      bounds.minY + 5,
+      bounds,
+      true,
+    );
+    expect(altFree.left).toBe(bounds.minX + 5);
+    expect(altFree.top).toBe(bounds.minY + 5);
+  });
+
+  it("moves PiP freely with movePipToPosition and allows multiple freely-moved PiPs in same quadrant", () => {
+    const threeKeys = ["main", "pip_1", "pip_2"];
+    let layout = enterFocusMode(
+      createInitialWorkspaceLayout(threeKeys, 1000, 600),
+      "main",
+      threeKeys,
+    );
+
+    layout = movePipToPosition(layout, "pip_1", 0.85, 0.85);
+    layout = movePipToPosition(layout, "pip_2", 0.72, 0.78);
+
+    expect(layout.focus?.pips.pip_1).toMatchObject({
+      corner: "bottom-right",
+      xPct: 0.85,
+      yPct: 0.85,
+    });
+    expect(layout.focus?.pips.pip_2).toMatchObject({
+      corner: "bottom-right",
+      xPct: 0.72,
+      yPct: 0.78,
+    });
+
+    // Save & reload succeeds even though both share corner="bottom-right"
+    saveWorkspaceLayout(threeKeys, layout);
+    const loaded = loadSavedWorkspaceLayout(threeKeys);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.focus?.pips.pip_1?.xPct).toBeCloseTo(0.85, 5);
+    expect(loaded?.focus?.pips.pip_2?.xPct).toBeCloseTo(0.72, 5);
   });
 });

@@ -21,21 +21,12 @@ export function resolveDropZoneFromPointer(
   }
   const nx = localX / width;
   const ny = localY / height;
-  const edgeThreshold = 0.25;
 
-  const distLeft = nx;
-  const distRight = 1 - nx;
-  const distTop = ny;
-  const distBottom = 1 - ny;
-  const minEdge = Math.min(distLeft, distRight, distTop, distBottom);
-
-  if (minEdge > edgeThreshold) {
-    return "center";
-  }
-  if (minEdge === distLeft) return "left";
-  if (minEdge === distRight) return "right";
-  if (minEdge === distTop) return "top";
-  return "bottom";
+  if (nx < 0.3) return "left";
+  if (nx > 0.7) return "right";
+  if (ny < 0.3) return "top";
+  if (ny > 0.7) return "bottom";
+  return "center";
 }
 
 function getDropHighlightStyle(

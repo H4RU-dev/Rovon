@@ -144,4 +144,52 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
   await expect(wristTile).toHaveAttribute("data-camera-role", "main");
   await expect(topTile).toHaveAttribute("data-camera-role", "pip");
   await expect(topTile).toBeVisible();
+
+  // 7) Drag PiP to a new free/snapped position and verify persistence across reload.
+  const pipBeforeDrag = await topTile.boundingBox();
+  if (!pipBeforeDrag) {
+    throw new Error("Expected PiP bounding box");
+  }
+  const pipCenterX = pipBeforeDrag.x + pipBeforeDrag.width / 2;
+  const pipCenterY = pipBeforeDrag.y + pipBeforeDrag.height / 2;
+  await page.mouse.move(pipCenterX, pipCenterY);
+  await page.mouse.down();
+  await page.mouse.move(pipCenterX - 180, pipCenterY - 80, { steps: 6 });
+  await page.mouse.up();
+
+  const pipAfterDrag = await topTile.boundingBox();
+  expect(pipAfterDrag).not.toBeNull();
+  expect(Math.abs((pipAfterDrag?.x ?? 0) - pipBeforeDrag.x)).toBeGreaterThan(80);
+
+  await page.reload();
+  await expect(topTile).toHaveAttribute("data-camera-role", "pip");
+  const pipAfterReload = await topTile.boundingBox();
+  expect(Math.abs((pipAfterReload?.x ?? 0) - (pipAfterDrag?.x ?? 0))).toBeLessThan(10);
+  expect(Math.abs((pipAfterReload?.y ?? 0) - (pipAfterDrag?.y ?? 0))).toBeLessThan(10);
+
+  // 8) Reset to Split mode and verify D&D onto upper-right (nx > 0.7, ny < 0.25) swaps horizontally instead of vertical top-split.
+  await resetBtn.click();
+  await expect(topTile).toHaveAttribute("data-camera-role", "split");
+  await expect(wristTile).toHaveAttribute("data-camera-role", "split");
+
+  const splitTopBox = await topTile.boundingBox();
+  const splitWristBox = await wristTile.boundingBox();
+  if (!splitTopBox || !splitWristBox) {
+    throw new Error("Expected split tile bounding boxes");
+  }
+  const dragStartX = splitTopBox.x + splitTopBox.width / 2;
+  const dragStartY = splitTopBox.y + 14; // header bar
+  const dropTargetX = splitWristBox.x + splitWristBox.width * 0.8;
+  const dropTargetY = splitWristBox.y + splitWristBox.height * 0.15;
+  await page.mouse.move(dragStartX, dragStartY);
+  await page.mouse.down();
+  await page.mouse.move(dropTargetX, dropTargetY, { steps: 6 });
+  await page.mouse.up();
+
+  const swappedTopBox = await topTile.boundingBox();
+  const swappedWristBox = await wristTile.boundingBox();
+  expect(swappedTopBox).not.toBeNull();
+  expect(swappedWristBox).not.toBeNull();
+  expect(swappedWristBox?.x ?? 0).toBeLessThan(swappedTopBox?.x ?? 0);
+  expect(Math.abs((swappedWristBox?.y ?? 0) - (swappedTopBox?.y ?? 0))).toBeLessThan(10);
 });

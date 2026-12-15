@@ -24,6 +24,7 @@ import {
   applySplitDrop,
   cacheCameraAspectRatio,
   clearSavedWorkspaceLayout,
+  computePipMovableBounds,
   computeWorkspaceGeometry,
   createInitialWorkspaceLayout,
   type DropZone,
@@ -31,12 +32,13 @@ import {
   exitFocusMode,
   hidePipCamera,
   loadSavedWorkspaceLayout,
-  movePipToCorner,
+  movePipToPosition,
   type PipCorner,
   resizePipWidth,
   resolveCachedCameraAspectRatio,
   restoreHiddenCamera,
   saveWorkspaceLayout,
+  snapPipPixelPosition,
   type SplitDividerRect,
   swapPipWithMain,
   updateSplitRatio,
@@ -75,6 +77,10 @@ type ActiveInteraction =
       cameraKey: string;
       startX: number;
       startY: number;
+      startLeft: number;
+      startTop: number;
+      pipWidth: number;
+      pipHeight: number;
       activated: boolean;
     }
   | {
@@ -318,12 +324,39 @@ function CameraGridInner({
       }
 
       if (interaction.kind === "pip-move") {
-        const dist = Math.hypot(
-          event.clientX - interaction.startX,
-          event.clientY - interaction.startY,
+        const dx = event.clientX - interaction.startX;
+        const dy = event.clientY - interaction.startY;
+        const dist = Math.hypot(dx, dy);
+        if (!interaction.activated && dist < DRAG_ACTIVATION_THRESHOLD_PX) {
+          return;
+        }
+        interaction.activated = true;
+        const container = panelRef.current;
+        if (!container) {
+          return;
+        }
+        const box = container.getBoundingClientRect();
+        const bounds = computePipMovableBounds({
+          containerWidth: box.width,
+          containerHeight: box.height,
+          topOffset,
+          pipWidth: interaction.pipWidth,
+          pipHeight: interaction.pipHeight,
+        });
+        const snapped = snapPipPixelPosition(
+          interaction.startLeft + dx,
+          interaction.startTop + dy,
+          bounds,
+          event.altKey,
         );
-        if (dist >= DRAG_ACTIVATION_THRESHOLD_PX) {
-          interaction.activated = true;
+        const nextLayout = movePipToPosition(
+          layoutRef.current,
+          interaction.cameraKey,
+          snapped.xPct,
+          snapped.yPct,
+        );
+        if (nextLayout !== layoutRef.current) {
+          commitLayout(nextLayout, false);
         }
         return;
       }
@@ -351,7 +384,7 @@ function CameraGridInner({
       }
     };
 
-    const handlePointerUp = (event: PointerEvent) => {
+    const handlePointerUp = () => {
       const interaction = interactionRef.current;
       if (!interaction) {
         return;
@@ -359,7 +392,11 @@ function CameraGridInner({
       interactionRef.current = null;
       setActiveDividerId(null);
 
-      if (interaction.kind === "divider" || interaction.kind === "pip-resize") {
+      if (
+        interaction.kind === "divider" ||
+        interaction.kind === "pip-resize" ||
+        (interaction.kind === "pip-move" && interaction.activated)
+      ) {
         saveWorkspaceLayout(cameraKeys, layoutRef.current);
         return;
       }
@@ -379,34 +416,6 @@ function CameraGridInner({
           }
         }
         return;
-      }
-
-      if (interaction.kind === "pip-move" && interaction.activated) {
-        const container = panelRef.current;
-        if (!container) {
-          return;
-        }
-        const box = container.getBoundingClientRect();
-        const localX = event.clientX - box.left;
-        const localY = event.clientY - box.top - topOffset;
-        const availH = Math.max(1, box.height - topOffset);
-        const isRight = localX >= box.width / 2;
-        const isBottom = localY >= availH / 2;
-        const corner: PipCorner = isBottom
-          ? isRight
-            ? "bottom-right"
-            : "bottom-left"
-          : isRight
-            ? "top-right"
-            : "top-left";
-        const nextLayout = movePipToCorner(
-          layoutRef.current,
-          interaction.cameraKey,
-          corner,
-        );
-        if (nextLayout !== layoutRef.current) {
-          commitLayout(nextLayout, true);
-        }
       }
     };
 
@@ -515,11 +524,17 @@ function CameraGridInner({
   const handlePipDragStart = useCallback(
     (cameraKey: string, event: ReactPointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) return;
+      const rect = geometryRef.current.rects[cameraKey];
+      if (!rect) return;
       interactionRef.current = {
         kind: "pip-move",
         cameraKey,
         startX: event.clientX,
         startY: event.clientY,
+        startLeft: rect.left,
+        startTop: rect.top,
+        pipWidth: rect.width,
+        pipHeight: rect.height,
         activated: false,
       };
     },
