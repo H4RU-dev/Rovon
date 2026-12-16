@@ -242,7 +242,7 @@ export function EditTab({
               {activeSummaryTrimmed && (
                 <Badge
                   variant="outline"
-                  className="border-blue-200 bg-blue-50 px-1.5 py-0 text-[10px] text-blue-700 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300"
+                  className="border-blue-200 bg-blue-50 px-1.5 py-0 text-[11px] text-[#0a4c95] dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300"
                 >
                   Trimmed
                 </Badge>
@@ -252,7 +252,7 @@ export function EditTab({
           <AccordionContent className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <label className="block text-[11px] text-slate-500 dark:text-neutral-400">In Frame</label>
+                <label className="block text-xs text-neutral-600 dark:text-neutral-400">In Frame</label>
                 <Input
                   type="number"
                   min={0}
@@ -260,7 +260,7 @@ export function EditTab({
                   value={inFrame}
                   disabled={editDisabled}
                   onChange={(e) => updateInFrame(Number(e.target.value))}
-                  className="h-8 border-slate-200 bg-slate-50 font-mono text-xs tabular-nums dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                  className="h-8 border-neutral-200 bg-neutral-50 font-mono text-xs tabular-nums dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                 />
                 <Button
                   type="button"
@@ -268,14 +268,14 @@ export function EditTab({
                   size="xs"
                   disabled={editDisabled}
                   onClick={() => updateInFrame(playbackStore.getLiveFrame())}
-                  className="w-full border-slate-200 bg-white text-[11px] text-slate-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                  className="w-full border-neutral-200 bg-white text-xs text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
                 >
                   <span ref={setInLabelRef}>Set In (#0)</span>
                 </Button>
               </div>
 
               <div className="space-y-1">
-                <label className="block text-[11px] text-slate-500 dark:text-neutral-400">Out Frame</label>
+                <label className="block text-xs text-neutral-600 dark:text-neutral-400">Out Frame</label>
                 <Input
                   type="number"
                   min={0}
@@ -283,7 +283,7 @@ export function EditTab({
                   value={outFrame}
                   disabled={editDisabled}
                   onChange={(e) => updateOutFrame(Number(e.target.value))}
-                  className="h-8 border-slate-200 bg-slate-50 font-mono text-xs tabular-nums dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
+                  className="h-8 border-neutral-200 bg-neutral-50 font-mono text-xs tabular-nums dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100"
                 />
                 <Button
                   type="button"
@@ -291,7 +291,7 @@ export function EditTab({
                   size="xs"
                   disabled={editDisabled}
                   onClick={() => updateOutFrame(playbackStore.getLiveFrame())}
-                  className="w-full border-slate-200 bg-white text-[11px] text-slate-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                  className="w-full border-neutral-200 bg-white text-xs text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
                 >
                   <span ref={setOutLabelRef}>Set Out (#{maxFrame})</span>
                 </Button>
@@ -304,7 +304,7 @@ export function EditTab({
                 size="sm"
                 disabled={!canApplyTrim}
                 onClick={() => onTrimEpisode(episode.id, inFrame, outFrame)}
-                className="h-8 flex-1 bg-blue-600 text-xs text-white hover:bg-blue-700 dark:hover:bg-blue-500"
+                className="h-8 flex-1 rounded bg-[#0a4c95] text-xs text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 Apply Trim ({Math.max(0, outFrame - inFrame + 1)}f)
               </Button>
@@ -315,7 +315,7 @@ export function EditTab({
                 disabled={editDisabled || !activeSummaryTrimmed}
                 onClick={() => onResetTrim(episode.id)}
                 title="Reset all clips to full source frame range"
-                className="h-8 border-slate-200 bg-white text-xs text-slate-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                className="h-8 rounded border-neutral-200 bg-white text-xs text-neutral-700 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Reset</span>
@@ -333,14 +333,14 @@ export function EditTab({
               disabled={editDisabled}
               onChange={(e) => updateTaskDraft(e.target.value)}
               placeholder="Enter task instruction..."
-              className="h-8 border-slate-200 bg-slate-50 text-xs text-slate-900 focus-visible:bg-white dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus-visible:bg-neutral-950"
+              className="h-8 border-neutral-200 bg-neutral-50 text-xs text-neutral-950 focus-visible:bg-white dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:focus-visible:bg-neutral-950"
             />
             <Button
               type="button"
               size="sm"
               disabled={!canSaveTask || taskDraft.trim() === activeSummaryTask}
               onClick={() => onUpdateTask(episode.id, taskDraft)}
-              className="h-8 w-full bg-slate-900 text-xs text-white hover:bg-slate-800 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-white"
+              className="h-8 w-full rounded bg-neutral-900 text-xs text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-950 dark:hover:bg-white"
             >
               Save Task
             </Button>
@@ -350,7 +350,7 @@ export function EditTab({
         <AccordionItem value="split">
           <AccordionTrigger>Split</AccordionTrigger>
           <AccordionContent className="space-y-2.5">
-            <div className="space-y-1 rounded-md border border-slate-200 bg-slate-50 p-2.5 font-mono text-[11px] text-slate-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-400">
+            <div className="space-y-1 rounded border border-neutral-200 bg-neutral-50 p-2.5 font-mono text-xs text-neutral-600 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-400">
               <div ref={splitLine1Ref}>Move playhead to frame 1..{maxFrame} to split.</div>
               <div ref={splitLine2Ref} className="hidden" />
             </div>
@@ -366,7 +366,7 @@ export function EditTab({
                   onSplitEpisode(episode.id, target);
                 }
               }}
-              className="h-8 w-full border-slate-200 bg-white text-xs font-medium text-slate-800 hover:bg-slate-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              className="h-8 w-full rounded border-neutral-200 bg-white text-xs font-medium text-neutral-800 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
               <Scissors className="h-3.5 w-3.5" />
               <span ref={splitBtnLabelRef}>Split at Frame #0 (S)</span>

@@ -105,6 +105,26 @@ export function CurationStudio({
   const [showLeftPane, setShowLeftPane] = useState<boolean>(true);
   const [showRightPane, setShowRightPane] = useState<boolean>(false);
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawer>("none");
+  const mainStageRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const mainEl = mainStageRef.current;
+    if (mainEl) {
+      mainEl.inert = mobileDrawer !== "none";
+    }
+    if (mobileDrawer === "none") {
+      return undefined;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileDrawer("none");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileDrawer]);
   const [activeClipIndex, setActiveClipIndex] = useState<number>(0);
   const [isWaitingForSyncBarrier, setIsWaitingForSyncBarrier] = useState<boolean>(false);
   const [remoteUpdatedNotice, setRemoteUpdatedNotice] = useState<boolean>(false);
@@ -637,7 +657,7 @@ export function CurationStudio({
   }
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-zinc-50 text-zinc-900 dark:bg-neutral-950 dark:text-neutral-100">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-neutral-50 text-neutral-950 dark:bg-neutral-950 dark:text-neutral-50">
       <HeaderBar
         teamId={selectedTeamId || undefined}
         teamName={selectedTeamSummary?.name}
@@ -696,7 +716,10 @@ export function CurationStudio({
           </div>
         )}
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-zinc-50 dark:bg-neutral-950">
+        <main
+          ref={mainStageRef}
+          className="flex min-w-0 flex-1 flex-col overflow-hidden bg-neutral-50 dark:bg-neutral-950"
+        >
           <CameraGrid
             datasetId={selectedDatasetId}
             datasetCameras={datasetCameras}
@@ -747,7 +770,7 @@ export function CurationStudio({
             <div
               aria-hidden="true"
               onClick={handleCloseDrawer}
-              className="fixed inset-0 z-40 bg-slate-900/35 backdrop-blur-[1px] dark:bg-black/60"
+              className="fixed inset-0 z-40 bg-neutral-950/40 dark:bg-black/60"
             />
 
             {mobileDrawer === "episodes" && (
@@ -755,7 +778,7 @@ export function CurationStudio({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Episodes drawer"
-                className="fixed inset-y-0 left-0 z-50 flex w-[calc(min(88vw,320px)+28px)] shadow-xl"
+                className="fixed inset-y-0 left-0 z-50 flex w-[calc(min(88vw,320px)+28px)] border-r border-neutral-200 dark:border-neutral-800"
               >
                 <EpisodeSidebar
                   {...sharedSidebarProps}
@@ -771,7 +794,7 @@ export function CurationStudio({
                 role="dialog"
                 aria-modal="true"
                 aria-label="Inspector drawer"
-                className="fixed inset-y-0 right-0 z-50 flex w-[min(92vw,360px)] shadow-xl"
+                className="fixed inset-y-0 right-0 z-50 flex w-[min(92vw,360px)] border-l border-neutral-200 dark:border-neutral-800"
               >
                 <InspectorPane {...sharedInspectorProps} onClose={handleCloseDrawer} />
               </div>
