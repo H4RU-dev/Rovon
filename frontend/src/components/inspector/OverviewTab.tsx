@@ -18,29 +18,29 @@ function AxisAccordion({
   onToggle: () => void;
 }) {
   return (
-    <div className="rounded-md border border-slate-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+    <div className="rounded border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-slate-100 dark:hover:bg-neutral-800"
+        className="flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800"
       >
-        <span className="font-mono font-medium tabular-nums text-slate-900 dark:text-neutral-100">
+        <span className="font-mono font-medium tabular-nums text-neutral-900 dark:text-neutral-100">
           {label} ({info.dimension} dims)
         </span>
         {isOpen ? (
-          <ChevronDown className="h-3.5 w-3.5 text-slate-500 dark:text-neutral-400" />
+          <ChevronDown className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
         ) : (
-          <ChevronRight className="h-3.5 w-3.5 text-slate-500 dark:text-neutral-400" />
+          <ChevronRight className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400" />
         )}
       </button>
 
       {isOpen && (
-        <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 dark:border-neutral-800 dark:bg-neutral-950">
-          <ul className="space-y-1 font-mono text-xs tabular-nums text-slate-600 dark:text-neutral-400">
+        <div className="border-t border-neutral-200 bg-neutral-50 px-3 py-2 dark:border-neutral-800 dark:bg-neutral-950">
+          <ul className="space-y-1 font-mono text-xs tabular-nums text-neutral-600 dark:text-neutral-400">
             {info.axis_names.map((axisName, idx) => (
               <li key={`${info.feature_key}:${idx}:${axisName}`} className="truncate">
-                <span className="text-slate-400 dark:text-neutral-500">[{idx}]</span>{" "}
-                <span className="text-slate-900 dark:text-neutral-100">{axisName}</span>
+                <span className="text-neutral-400 dark:text-neutral-500">[{idx}]</span>{" "}
+                <span className="text-neutral-900 dark:text-neutral-100">{axisName}</span>
               </li>
             ))}
           </ul>
@@ -95,7 +95,7 @@ export function OverviewTab({
   const updatedAtLabel = formatShortUpdatedAt(selectedSummary?.updated_at ?? episode.updated_at);
 
   return (
-    <div className="flex-1 space-y-5 overflow-y-auto p-4">
+    <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable]">
       <EpisodeLifecycleSection
         targetId={liveId}
         isDeleted={liveIsDeleted}
@@ -104,45 +104,45 @@ export function OverviewTab({
       />
 
       <section>
-        <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-neutral-500">
+        <h3 className="mb-1.5 text-xs font-semibold text-neutral-600 dark:text-neutral-400">
           Task
         </h3>
-        <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-800 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200">
+        <div className="rounded border border-neutral-200 bg-neutral-50 p-3 text-[13px] leading-relaxed text-neutral-800 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200">
           {liveTaskSummary}
         </div>
       </section>
 
       <section>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-neutral-500">
+        <h3 className="mb-2 text-xs font-semibold text-neutral-600 dark:text-neutral-400">
           Metadata
         </h3>
-        <div className="grid grid-cols-2 gap-3 rounded-md border border-slate-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-950">
+        <div className="grid grid-cols-2 gap-3 rounded border border-neutral-200 bg-white p-3 dark:border-neutral-800 dark:bg-neutral-950">
           <div>
-            <div className="text-xs text-slate-500 dark:text-neutral-400">Robot</div>
-            <div className="mt-0.5 font-mono text-xs font-medium text-slate-900 dark:text-neutral-100">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Robot</div>
+            <div className="mt-0.5 font-mono text-xs font-medium text-neutral-900 dark:text-neutral-100">
               {episode.robot_type ?? "unknown"}
             </div>
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-neutral-400">FPS</div>
-            <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-neutral-100">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">FPS</div>
+            <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-neutral-900 dark:text-neutral-100">
               {episode.fps} Hz
             </div>
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-neutral-400">Frames</div>
-            <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-neutral-100">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Frames</div>
+            <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-neutral-900 dark:text-neutral-100">
               {liveLength}
             </div>
           </div>
           <div>
-            <div className="text-xs text-slate-500 dark:text-neutral-400">Duration</div>
-            <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-slate-900 dark:text-neutral-100">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">Duration</div>
+            <div className="mt-0.5 font-mono text-xs font-medium tabular-nums text-neutral-900 dark:text-neutral-100">
               {liveDurationS.toFixed(2)}s
             </div>
           </div>
-          <div className="col-span-2 border-t border-slate-100 pt-2.5 dark:border-neutral-800">
-            <div className="text-xs text-slate-500 dark:text-neutral-400">{c.updatedByLabel}</div>
+          <div className="col-span-2 border-t border-neutral-200 pt-2.5 dark:border-neutral-800">
+            <div className="text-xs text-neutral-500 dark:text-neutral-400">{c.updatedByLabel}</div>
             {updatedByUser ? (
               <div className="mt-1 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-1.5">
@@ -153,21 +153,21 @@ export function OverviewTab({
                     size="xs"
                     className="h-4 w-4 text-[9px]"
                   />
-                  <span className="truncate text-xs font-medium text-slate-900 dark:text-neutral-100">
+                  <span className="truncate text-xs font-medium text-neutral-900 dark:text-neutral-100">
                     {updatedByUser.display_name}
                   </span>
-                  <span className="truncate font-mono text-[11px] text-slate-500 dark:text-neutral-400">
+                  <span className="truncate font-mono text-xs text-neutral-500 dark:text-neutral-400">
                     @{updatedByUser.username}
                   </span>
                 </div>
                 {updatedAtLabel && (
-                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-400 dark:text-neutral-500">
+                  <span className="shrink-0 font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
                     {updatedAtLabel}
                   </span>
                 )}
               </div>
             ) : (
-              <div className="mt-0.5 font-mono text-xs text-slate-500 dark:text-neutral-400">
+              <div className="mt-0.5 font-mono text-xs text-neutral-500 dark:text-neutral-400">
                 {c.updatedByNone}
               </div>
             )}
@@ -176,19 +176,19 @@ export function OverviewTab({
       </section>
 
       <section>
-        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-neutral-500">
+        <h3 className="mb-2 text-xs font-semibold text-neutral-600 dark:text-neutral-400">
           Cameras
         </h3>
-        <div className="divide-y divide-slate-100 rounded-md border border-slate-200 bg-white px-3 py-1 dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-950">
+        <div className="divide-y divide-neutral-200 rounded border border-neutral-200 bg-white px-3 py-1 dark:divide-neutral-800 dark:border-neutral-800 dark:bg-neutral-950">
           {episode.cameras.map((cam) => (
             <div
               key={cam.camera_key}
               className="flex items-center justify-between gap-2 py-1.5 text-xs"
             >
-              <span title={cam.camera_key} className="truncate text-slate-700 dark:text-neutral-200">
+              <span title={cam.camera_key} className="truncate text-neutral-700 dark:text-neutral-200">
                 {cam.label || cam.camera_key}
               </span>
-              <span className="shrink-0 font-mono tabular-nums text-slate-500 dark:text-neutral-400">
+              <span className="shrink-0 font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
                 {cam.width && cam.height ? `${cam.width}×${cam.height}` : "—"}
               </span>
             </div>
@@ -198,7 +198,7 @@ export function OverviewTab({
 
       {(episode.state_info || episode.action_info) && (
         <section>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-neutral-500">
+          <h3 className="mb-2 text-xs font-semibold text-neutral-600 dark:text-neutral-400">
             State &amp; Action
           </h3>
           <div className="space-y-2">

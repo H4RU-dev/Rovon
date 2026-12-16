@@ -105,8 +105,8 @@ function HeaderBarInner({
   const canRedo = canEdit && Boolean(history?.can_redo) && !isMutating;
 
   return (
-    <header className="flex h-12 shrink-0 select-none items-center justify-between gap-2 border-b border-zinc-200 bg-white px-2.5 sm:px-3.5 dark:border-neutral-800 dark:bg-neutral-900">
-      {/* Left: Focused studio breadcrumb (<- Datasets / Team / Dataset / Episode) */}
+    <header className="flex h-12 shrink-0 select-none items-center justify-between gap-2 border-b border-neutral-200 bg-white px-2.5 sm:px-3.5 dark:border-neutral-800 dark:bg-neutral-900">
+      {/* Left: Focused studio breadcrumb (Logo / Datasets / Team / Dataset / Episode) */}
       <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
         <Button
           variant="outline"
@@ -115,10 +115,10 @@ function HeaderBarInner({
           title={isLeftDrawerOpen ? "Hide episode drawer" : "Show episode drawer"}
           aria-label="Toggle episodes drawer"
           aria-pressed={isLeftDrawerOpen}
-          className={`inline-flex h-7 w-7 shrink-0 rounded-md border-zinc-200 lg:hidden dark:border-neutral-700 ${
+          className={`inline-flex h-7 w-7 shrink-0 rounded border-neutral-200 lg:hidden dark:border-neutral-700 ${
             isLeftDrawerOpen
-              ? "bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-950"
-              : "bg-white text-zinc-600 hover:bg-zinc-100 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              ? "bg-[#0a4c95]/10 text-[#0a4c95] hover:bg-[#0a4c95]/15 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-950"
+              : "bg-white text-neutral-600 hover:bg-neutral-100 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
           }`}
         >
           <PanelLeft className="h-4 w-4" strokeWidth={1.75} />
@@ -127,7 +127,7 @@ function HeaderBarInner({
         <Link
           to="/home"
           aria-label="Rovon Home"
-          className="flex shrink-0 items-center rounded px-1 py-1 transition-colors duration-100 hover:bg-zinc-100 dark:hover:bg-neutral-800"
+          className="flex shrink-0 items-center rounded px-1 py-1 transition-colors duration-100 hover:bg-neutral-100 dark:hover:bg-neutral-800"
         >
           <img
             src="/images/rovon-logo.png"
@@ -136,11 +136,11 @@ function HeaderBarInner({
           />
         </Link>
 
-        <span className="text-zinc-300 dark:text-neutral-700">/</span>
+        <span className="text-neutral-300 dark:text-neutral-700">/</span>
 
         <Link
           to="/datasets"
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-zinc-600 transition-colors duration-100 hover:bg-zinc-100 hover:text-zinc-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded px-1.5 text-xs font-medium text-neutral-600 transition-colors duration-100 hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
           <span>{messages.studio.backToDatasets}</span>
@@ -148,27 +148,27 @@ function HeaderBarInner({
 
         {teamName && (
           <>
-            <span className="hidden text-zinc-300 sm:inline dark:text-neutral-700">/</span>
+            <span className="hidden text-neutral-300 sm:inline dark:text-neutral-700">/</span>
             {teamId ? (
               <Link
                 to={`/teams/${encodeURIComponent(teamId)}`}
-                className="hidden max-w-[140px] truncate rounded-md px-1 py-0.5 text-xs font-medium text-zinc-500 transition-colors duration-100 hover:bg-zinc-100 hover:text-zinc-900 sm:inline dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                className="hidden max-w-[140px] truncate rounded px-1 py-0.5 text-xs font-medium text-neutral-500 transition-colors duration-100 hover:bg-neutral-100 hover:text-neutral-950 sm:inline dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
               >
                 {teamName}
               </Link>
             ) : (
-              <span className="hidden max-w-[140px] truncate text-xs font-medium text-zinc-500 sm:inline dark:text-neutral-400">
+              <span className="hidden max-w-[140px] truncate text-xs font-medium text-neutral-500 sm:inline dark:text-neutral-400">
                 {teamName}
               </span>
             )}
           </>
         )}
 
-        <span className="text-zinc-300 dark:text-neutral-700">/</span>
+        <span className="text-neutral-300 dark:text-neutral-700">/</span>
 
         <span
           title={datasetName}
-          className="max-w-[140px] truncate text-[13px] font-semibold text-zinc-900 sm:max-w-[220px] md:max-w-xs dark:text-neutral-50"
+          className="max-w-[140px] truncate text-[13px] font-semibold text-neutral-950 sm:max-w-[220px] md:max-w-xs dark:text-neutral-50"
         >
           {datasetName}
         </span>
@@ -176,7 +176,7 @@ function HeaderBarInner({
         {!canEdit && (
           <Badge
             variant="outline"
-            className="hidden h-5 rounded-md border-amber-200 bg-amber-50 px-1.5 text-[11px] font-medium text-amber-800 sm:inline-flex dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-200"
+            className="hidden h-5 rounded border-amber-200 bg-amber-50 px-1.5 text-xs font-medium text-amber-800 sm:inline-flex dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-200"
           >
             {messages.team.readOnlyBadge}
           </Badge>
@@ -184,17 +184,17 @@ function HeaderBarInner({
 
         {selectedEpisodeIndex !== null && (
           <>
-            <span className="hidden text-zinc-300 md:inline dark:text-neutral-700">/</span>
-            <span className="hidden font-mono text-xs tabular-nums text-zinc-500 md:inline dark:text-neutral-400">
+            <span className="hidden text-neutral-300 md:inline dark:text-neutral-700">/</span>
+            <span className="hidden font-mono text-xs tabular-nums text-neutral-500 md:inline dark:text-neutral-400">
               Episode #{selectedEpisodeIndex}
             </span>
-            <span className="hidden shrink-0 font-mono text-xs tabular-nums text-zinc-500 sm:inline md:hidden dark:text-neutral-400">
+            <span className="hidden shrink-0 font-mono text-xs tabular-nums text-neutral-500 sm:inline md:hidden dark:text-neutral-400">
               #{selectedEpisodeIndex}
             </span>
             {selectedEpisodeDeleted && (
               <Badge
                 variant="outline"
-                className="hidden h-5 rounded-md border-zinc-300 bg-zinc-100 px-1.5 text-[11px] text-zinc-600 sm:inline-flex dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                className="hidden h-5 rounded border-neutral-300 bg-neutral-100 px-1.5 text-xs text-neutral-600 sm:inline-flex dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
               >
                 Deleted
               </Badge>
@@ -207,14 +207,14 @@ function HeaderBarInner({
       {errorMessage && (
         <span
           title={errorMessage}
-          className="ml-auto hidden max-w-xs min-w-0 truncate rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs text-rose-700 md:inline-block dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300"
+          className="ml-auto hidden max-w-xs min-w-0 truncate rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs text-rose-700 md:inline-block dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300"
         >
           {errorMessage}
         </span>
       )}
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-        <div className="flex items-center gap-1 border-r border-zinc-200 pr-1.5 dark:border-neutral-800">
+        <div className="flex items-center gap-1 border-r border-neutral-200 pr-1.5 dark:border-neutral-800">
           <Button
             variant="outline"
             size="icon"
@@ -226,7 +226,7 @@ function HeaderBarInner({
                 : "Undo (Ctrl/Cmd+Z)"
             }
             aria-label="Undo edit"
-            className="h-7 w-7 rounded-md border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            className="h-7 w-7 rounded border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
           >
             <Undo2 className="h-3.5 w-3.5" strokeWidth={1.75} />
           </Button>
@@ -242,7 +242,7 @@ function HeaderBarInner({
                 : "Redo (Ctrl+Y / Cmd+Shift+Z)"
             }
             aria-label="Redo edit"
-            className="h-7 w-7 rounded-md border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            className="h-7 w-7 rounded border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
           >
             <Redo2 className="h-3.5 w-3.5" strokeWidth={1.75} />
           </Button>
@@ -254,7 +254,7 @@ function HeaderBarInner({
             disabled={isScanning || !canImport}
             title={isScanning ? "Rescanning..." : "Rescan datasets"}
             aria-label={isScanning ? "Rescanning datasets" : "Rescan datasets"}
-            className="h-7 rounded-md border-zinc-200 bg-white px-2 text-xs font-medium text-zinc-700 hover:bg-zinc-100 sm:px-2.5 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            className="h-7 rounded border-neutral-200 bg-white px-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 sm:px-2.5 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isScanning ? "animate-spin" : ""}`}
@@ -302,7 +302,7 @@ function HeaderBarInner({
           />
         </div>
 
-        <div aria-hidden="true" className="hidden h-5 w-px bg-zinc-200 sm:block dark:bg-neutral-800" />
+        <div aria-hidden="true" className="hidden h-5 w-px bg-neutral-200 sm:block dark:bg-neutral-800" />
 
         <div className="flex items-center gap-1">
         <Button
@@ -312,10 +312,10 @@ function HeaderBarInner({
           title={showLeftPane ? "Hide episode sidebar" : "Show episode sidebar"}
           aria-label="Toggle left panel"
           aria-pressed={showLeftPane}
-          className={`hidden h-7 w-7 rounded-md border-zinc-200 lg:inline-flex dark:border-neutral-700 ${
+          className={`hidden h-7 w-7 rounded border-neutral-200 lg:inline-flex dark:border-neutral-700 ${
             showLeftPane
-              ? "bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-950"
-              : "bg-white text-zinc-500 hover:bg-zinc-100 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800"
+              ? "bg-[#0a4c95]/10 text-[#0a4c95] hover:bg-[#0a4c95]/15 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-950"
+              : "bg-white text-neutral-500 hover:bg-neutral-100 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800"
           }`}
         >
           <PanelLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -328,10 +328,10 @@ function HeaderBarInner({
           title={showRightPane ? "Hide inspector pane" : "Show inspector pane"}
           aria-label="Toggle right panel"
           aria-pressed={showRightPane}
-          className={`hidden h-7 w-7 rounded-md border-zinc-200 lg:inline-flex dark:border-neutral-700 ${
+          className={`hidden h-7 w-7 rounded border-neutral-200 lg:inline-flex dark:border-neutral-700 ${
             showRightPane
-              ? "bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-950"
-              : "bg-white text-zinc-500 hover:bg-zinc-100 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800"
+              ? "bg-[#0a4c95]/10 text-[#0a4c95] hover:bg-[#0a4c95]/15 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-950"
+              : "bg-white text-neutral-500 hover:bg-neutral-100 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800"
           }`}
         >
           <PanelRight className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -344,10 +344,10 @@ function HeaderBarInner({
           title={isRightDrawerOpen ? "Hide inspector drawer" : "Show inspector drawer"}
           aria-label="Toggle inspector drawer"
           aria-pressed={isRightDrawerOpen}
-          className={`inline-flex h-7 w-7 rounded-md border-zinc-200 lg:hidden dark:border-neutral-700 ${
+          className={`inline-flex h-7 w-7 rounded border-neutral-200 lg:hidden dark:border-neutral-700 ${
             isRightDrawerOpen
-              ? "bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-950"
-              : "bg-white text-zinc-600 hover:bg-zinc-100 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+              ? "bg-[#0a4c95]/10 text-[#0a4c95] hover:bg-[#0a4c95]/15 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-950"
+              : "bg-white text-neutral-600 hover:bg-neutral-100 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
           }`}
         >
           <PanelRight className="h-3.5 w-3.5" strokeWidth={1.75} />

@@ -19,6 +19,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { clampNumber, DEFAULT_FPS } from "@/lib/clipPlayback";
+import { useLocale } from "@/lib/i18n";
 import type { PlaybackStore } from "@/lib/playbackStore";
 
 const TOOLTIP_DELAY_MS = 50;
@@ -88,8 +89,10 @@ export const TimelineControls = memo(function TimelineControls({
   const trimEndBtnRef = useRef<HTMLButtonElement | null>(null);
   const splitBtnRef = useRef<HTMLButtonElement | null>(null);
 
+  const { messages } = useLocale();
+  const tl = messages.studio.timeline;
   const maxFrame = Math.max(0, totalFrames - 1);
-  const trackColor = isTrimmed ? "#1d4ed8" : "#2563eb";
+  const trackColor = isTrimmed ? "var(--rovon-brand-hover)" : "var(--rovon-brand)";
   const editLocked = disabled || isMutating || !canEdit;
   const canResetTrim = !editLocked && isTrimmed;
 
@@ -159,7 +162,7 @@ export const TimelineControls = memo(function TimelineControls({
 
   return (
     <TooltipProvider delay={TOOLTIP_DELAY_MS}>
-      <div className="flex shrink-0 select-none flex-col justify-center gap-2 border-t border-slate-200 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 md:h-16 md:gap-1.5 md:px-6 md:py-0 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="flex shrink-0 select-none flex-col justify-center gap-2 border-t border-neutral-200 bg-white px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 md:h-16 md:gap-1.5 md:px-6 md:py-0 dark:border-neutral-800 dark:bg-neutral-900">
         <div className="relative flex w-full items-center py-1 md:py-0">
           <input
             ref={scrubberRef}
@@ -206,7 +209,7 @@ export const TimelineControls = memo(function TimelineControls({
                 disabled={disabled}
                 title="Previous frame (←)"
                 aria-label="Previous frame"
-                className="h-9 w-9 rounded-md text-slate-600 hover:bg-slate-100 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                className="h-9 w-9 rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
               >
                 <StepBack className="h-4 w-4" />
               </Button>
@@ -217,7 +220,7 @@ export const TimelineControls = memo(function TimelineControls({
                 disabled={disabled}
                 title="Play / Pause (Space)"
                 aria-label={isPlaying ? "Pause" : "Play"}
-                className="h-9 w-9 rounded-md bg-blue-600 text-white hover:bg-blue-700 md:h-8 md:w-8 dark:hover:bg-blue-500"
+                className="h-9 w-9 rounded bg-[#0a4c95] text-white hover:bg-[#083c78] md:h-8 md:w-8 dark:bg-blue-600 dark:hover:bg-blue-500"
               >
                 {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               </Button>
@@ -230,13 +233,13 @@ export const TimelineControls = memo(function TimelineControls({
                 disabled={disabled}
                 title="Next frame (→)"
                 aria-label="Next frame"
-                className="h-9 w-9 rounded-md text-slate-600 hover:bg-slate-100 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                className="h-9 w-9 rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
               >
                 <StepForward className="h-4 w-4" />
               </Button>
             </div>
 
-            <div aria-hidden="true" className="mx-2 h-5 w-px bg-slate-200 sm:mx-3 dark:bg-neutral-800" />
+            <div aria-hidden="true" className="mx-2 h-5 w-px bg-neutral-200 sm:mx-3 dark:bg-neutral-800" />
 
             <div className="flex items-center gap-0.5 sm:gap-1" role="group" aria-label="Trim range actions">
               <Tooltip>
@@ -247,13 +250,13 @@ export const TimelineControls = memo(function TimelineControls({
                     size="icon"
                     onClick={onTrimStart}
                     disabled={editLocked}
-                    aria-label="開始位置を設定 (I)"
-                    className="h-9 w-9 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
+                    aria-label={tl.trimStart}
+                    className="h-9 w-9 rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
                   >
                     <ArrowRightToLine className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>開始位置を設定 (I)</TooltipContent>
+                <TooltipContent>{tl.trimStart}</TooltipContent>
               </Tooltip>
 
               <Tooltip>
@@ -264,16 +267,16 @@ export const TimelineControls = memo(function TimelineControls({
                     size="icon"
                     onClick={onTrimEnd}
                     disabled={editLocked}
-                    aria-label="終了位置を設定 (O)"
-                    className="h-9 w-9 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
+                    aria-label={tl.trimEnd}
+                    className="h-9 w-9 rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
                   >
                     <ArrowLeftToLine className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>終了位置を設定 (O)</TooltipContent>
+                <TooltipContent>{tl.trimEnd}</TooltipContent>
               </Tooltip>
 
-              <div aria-hidden="true" className="mx-1 h-5 w-px bg-slate-200 dark:bg-neutral-800" />
+              <div aria-hidden="true" className="mx-1 h-5 w-px bg-neutral-200 dark:bg-neutral-800" />
             </div>
 
             <div className="flex items-center gap-0.5 sm:gap-1" role="group" aria-label="Split and reset actions">
@@ -285,13 +288,13 @@ export const TimelineControls = memo(function TimelineControls({
                     size="icon"
                     onClick={onSplit}
                     disabled={editLocked}
-                    aria-label="エピソードを分割 (S)"
-                    className="h-9 w-9 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
+                    aria-label={tl.splitEpisode}
+                    className="h-9 w-9 rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
                   >
                     <Scissors className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>エピソードを分割 (S)</TooltipContent>
+                <TooltipContent>{tl.splitEpisode}</TooltipContent>
               </Tooltip>
 
               <Tooltip>
@@ -301,28 +304,28 @@ export const TimelineControls = memo(function TimelineControls({
                     size="icon"
                     onClick={onResetTrim}
                     disabled={!canResetTrim}
-                    aria-label="トリムをリセット"
-                    className="h-9 w-9 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
+                    aria-label={tl.resetTrim}
+                    className="h-9 w-9 rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950 md:h-8 md:w-8 dark:text-neutral-300 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
                   >
                     <Undo2 className="h-4 w-4" />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent>トリムをリセット</TooltipContent>
+                <TooltipContent>{tl.resetTrim}</TooltipContent>
               </Tooltip>
 
               {isMutating && (
                 <Loader2
                   aria-label="Applying edit"
-                  className="ml-1 h-3.5 w-3.5 animate-spin text-blue-600 dark:text-blue-400"
+                  className="ml-1 h-3.5 w-3.5 animate-spin text-[#0a4c95] dark:text-blue-400"
                 />
               )}
             </div>
           </div>
 
           {/* Center (desktop) / Row 1 left (mobile): Directly-mutated 60fps counters */}
-          <div className="order-1 flex items-center gap-2 whitespace-nowrap font-mono text-[11px] tabular-nums text-slate-600 sm:gap-3 sm:text-xs md:order-2 md:justify-center md:gap-4 dark:text-neutral-300">
+          <div className="order-1 flex items-center gap-2 whitespace-nowrap font-mono text-xs tabular-nums text-neutral-600 sm:gap-3 md:order-2 md:justify-center md:gap-4 dark:text-neutral-300">
             <span ref={frameLabelRef}>{formatFrameLabel(0, totalFrames)}</span>
-            <span className="text-slate-300 dark:text-neutral-700">|</span>
+            <span className="text-neutral-300 dark:text-neutral-700">|</span>
             <span ref={secondsLabelRef}>{formatSecondsPair(0, totalFrames, fps)}</span>
           </div>
 

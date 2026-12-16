@@ -407,6 +407,14 @@ export const EN_MESSAGES: AppMessages = {
       bulkDeleteConfirmAction: "Mark as Deleted",
       cancel: "Cancel",
     },
+    timeline: {
+      trimStart: "Set start trim (I)",
+      trimEnd: "Set end trim (O)",
+      splitEpisode: "Split episode (S)",
+      resetTrim: "Reset trim",
+      showTelemetry: "Show telemetry graph",
+      hideTelemetry: "Hide telemetry graph",
+    },
     videoWorkspace: {
       focusCameraTooltip: "Set as main camera (others become PiP)",
       returnToSplitTooltip: "Return to split view",

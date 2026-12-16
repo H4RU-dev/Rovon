@@ -388,6 +388,14 @@ export interface AppMessages {
       bulkDeleteConfirmAction: string;
       cancel: string;
     };
+    timeline: {
+      trimStart: string;
+      trimEnd: string;
+      splitEpisode: string;
+      resetTrim: string;
+      showTelemetry: string;
+      hideTelemetry: string;
+    };
     videoWorkspace: {
       focusCameraTooltip: string;
       returnToSplitTooltip: string;

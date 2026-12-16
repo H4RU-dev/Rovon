@@ -414,6 +414,14 @@ export const JA_MESSAGES: AppMessages = {
       bulkDeleteConfirmAction: "削除済みにする",
       cancel: "キャンセル",
     },
+    timeline: {
+      trimStart: "開始位置を設定 (I)",
+      trimEnd: "終了位置を設定 (O)",
+      splitEpisode: "エピソードを分割 (S)",
+      resetTrim: "トリムをリセット",
+      showTelemetry: "波形グラフを表示",
+      hideTelemetry: "波形グラフを非表示",
+    },
     videoWorkspace: {
       focusCameraTooltip: "このカメラをメイン表示（他はワイプ化）",
       returnToSplitTooltip: "分割表示に戻す",

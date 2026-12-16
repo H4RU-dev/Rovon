@@ -189,27 +189,27 @@ export default function DatasetsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 bg-white px-6 py-5 sm:px-8 dark:border-neutral-800 dark:bg-neutral-950">
         <div className="min-w-0">
           <div className="flex items-baseline gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-neutral-950 dark:text-neutral-50">
+            <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 dark:text-neutral-50">
               {h.title}
             </h1>
-            <span className="font-mono text-sm font-semibold text-neutral-500 tabular-nums dark:text-neutral-400">
+            <span className="font-mono text-sm font-medium text-neutral-500 tabular-nums dark:text-neutral-400">
               {formatMessage(h.datasetCount, { count: datasets.length })}
             </span>
           </div>
           <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{h.subtitle}</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-60 sm:w-72">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-60 sm:w-64">
             <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400 dark:text-neutral-500"
+              className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-neutral-400 dark:text-neutral-500"
               strokeWidth={1.75}
             />
             <Input
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder={h.searchPlaceholder}
-              className="h-9 rounded border-neutral-300 bg-white pl-9 text-sm text-neutral-950 placeholder:text-neutral-400 focus-visible:border-[#0a4c95] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus-visible:border-blue-500"
+              className="h-8 rounded border-neutral-300 bg-white pl-8 text-sm text-neutral-950 placeholder:text-neutral-400 focus-visible:border-[#0a4c95] dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus-visible:border-blue-500"
             />
           </div>
 
@@ -220,7 +220,7 @@ export default function DatasetsPage() {
               size="sm"
               disabled={isScanning || !selectedTeamId}
               onClick={() => void handleRescan()}
-              className="h-9 gap-2 rounded border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              className="h-8 gap-1.5 rounded border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
               <RefreshCw
                 className={`h-4 w-4 ${isScanning ? "animate-spin" : ""}`}
@@ -236,7 +236,7 @@ export default function DatasetsPage() {
               size="sm"
               disabled={!selectedTeamId}
               onClick={() => setImportModalOpen(true)}
-              className="h-9 gap-2 rounded bg-[#0a4c95] px-4 text-sm font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="h-8 gap-1.5 rounded bg-[#0a4c95] px-3.5 text-sm font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               <FolderInput className="h-4 w-4" strokeWidth={1.75} />
               <span>{h.importButton}</span>
@@ -246,12 +246,12 @@ export default function DatasetsPage() {
       </div>
 
       {errorMessage && (
-        <div className="border-b border-rose-200 bg-rose-50 px-5 py-2 text-xs text-rose-700 dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300">
+        <div className="border-b border-rose-200 bg-rose-50 px-6 py-2.5 text-sm text-rose-700 sm:px-8 dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300">
           {errorMessage}
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-auto">
+      <div className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-gutter:stable]">
         <DatasetsTable
           datasets={datasets}
           filteredAndSorted={filteredAndSorted}

@@ -80,7 +80,7 @@ export default function SettingsPage() {
 
   if (authStatus !== "authenticated" || !authSession) {
     return (
-      <div className="flex h-dvh w-screen items-center justify-center bg-white text-neutral-600 dark:bg-neutral-950 dark:text-neutral-400">
+      <div className="flex h-dvh w-full items-center justify-center bg-white text-neutral-600 dark:bg-neutral-950 dark:text-neutral-400">
         <div className="flex items-center gap-2.5 text-sm font-medium">
           <Loader2 className="h-4 w-4 animate-spin text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
           <span>{messages.status.checkingAuth}</span>
@@ -168,10 +168,10 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="flex h-dvh w-screen flex-col overflow-hidden bg-white text-neutral-950 dark:bg-neutral-950 dark:text-neutral-50">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-white text-neutral-950 dark:bg-neutral-950 dark:text-neutral-50">
       {/* Top thin settings bar */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-neutral-200 bg-white px-5 dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex items-center gap-3">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex items-center gap-2.5">
           <Link
             to="/home"
             className="flex shrink-0 items-center rounded px-1 py-1 transition-colors duration-100 hover:bg-neutral-100 dark:hover:bg-neutral-800"
@@ -179,7 +179,7 @@ export default function SettingsPage() {
             <img
               src="/images/rovon-logo.png"
               alt="Rovon"
-              className="h-6 w-auto object-contain dark:invert dark:hue-rotate-180"
+              className="h-5 w-auto object-contain dark:invert dark:hue-rotate-180"
             />
           </Link>
           <span className="text-neutral-300 dark:text-neutral-700">/</span>
@@ -188,13 +188,13 @@ export default function SettingsPage() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <Link to="/home">
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className="h-9 gap-1.5 rounded border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              className="h-8 gap-1.5 rounded border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
               <ArrowLeft className="h-4 w-4 text-neutral-500 dark:text-neutral-400" strokeWidth={1.75} />
               <span>{s.backToWorkspace}</span>
@@ -204,8 +204,8 @@ export default function SettingsPage() {
       </header>
 
       {/* Scrollable two-column GitHub-style Settings container */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8 sm:py-8">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]">
+        <div className="mx-auto max-w-6xl px-5 py-6 sm:px-8 sm:py-7">
           {/* Identity header */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-5 dark:border-neutral-800">
             <div className="flex items-center gap-3.5">
@@ -217,7 +217,7 @@ export default function SettingsPage() {
               />
               <div>
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <h1 className="text-2xl font-bold tracking-tight text-neutral-950 dark:text-neutral-50">
+                  <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 dark:text-neutral-50">
                     {authSession.user.display_name}
                   </h1>
                   <span className="font-mono text-sm text-neutral-500 dark:text-neutral-400">

@@ -27,9 +27,9 @@ export default function LoginPage() {
 
   if (authStatus === "checking" || authStatus === "authenticated") {
     return (
-      <div className="flex h-dvh w-screen items-center justify-center bg-zinc-50 text-zinc-600 dark:bg-neutral-950 dark:text-neutral-400">
-        <div className="flex items-center gap-2 text-xs">
-          <Loader2 className="h-4 w-4 animate-spin text-zinc-400 dark:text-neutral-500" strokeWidth={1.75} />
+      <div className="flex h-dvh w-full items-center justify-center bg-neutral-50 text-neutral-600 dark:bg-neutral-950 dark:text-neutral-400">
+        <div className="flex items-center gap-2 text-sm">
+          <Loader2 className="h-4 w-4 animate-spin text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
           <span>{messages.status.checkingAuth}</span>
         </div>
       </div>

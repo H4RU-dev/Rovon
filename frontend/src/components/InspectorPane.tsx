@@ -80,11 +80,11 @@ function InspectorPaneInner({
 
   return (
     <aside
-      className={`flex h-full w-full flex-col border-l border-slate-200 bg-white lg:w-80 lg:shrink-0 dark:border-neutral-800 dark:bg-neutral-900 ${className}`}
+      className={`flex h-full w-full flex-col border-l border-neutral-200 bg-white lg:w-80 lg:shrink-0 dark:border-neutral-800 dark:bg-neutral-900 ${className}`}
     >
       {onClose && (
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-200 px-3 dark:border-neutral-800">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400">
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-neutral-200 px-3 dark:border-neutral-800">
+          <span className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
             Inspector
           </span>
           <Button
@@ -92,7 +92,7 @@ function InspectorPaneInner({
             size="icon-sm"
             onClick={onClose}
             aria-label="Close inspector drawer"
-            className="text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            className="text-neutral-500 hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
           >
             <X className="h-4 w-4" />
           </Button>
@@ -110,11 +110,11 @@ function InspectorPaneInner({
         </div>
 
         {isLoading ? (
-          <div className="flex flex-1 items-center justify-center text-xs text-slate-500 dark:text-neutral-400">
+          <div className="flex flex-1 items-center justify-center text-xs text-neutral-500 dark:text-neutral-400">
             Loading inspector...
           </div>
         ) : !episode ? (
-          <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-slate-500 dark:text-neutral-400">
+          <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
             Select an episode to inspect metadata and edit clips
           </div>
         ) : (
