@@ -109,6 +109,7 @@ export function TimelineRateAndTelemetry({
                 variant={isActive ? "default" : "ghost"}
                 size="xs"
                 disabled={disabled}
+                aria-pressed={isActive}
                 onClick={() => playbackStore.setPlaybackRate(rate)}
                 className={`h-6 rounded px-2 font-mono text-xs tabular-nums ${
                   isActive

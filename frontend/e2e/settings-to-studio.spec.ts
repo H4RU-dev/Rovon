@@ -21,7 +21,7 @@ test("applies playback speed, initial telemetry state, and frame skip step from 
 
   // 1) Default playback speed 1.5x is active.
   const rateButton = page.getByRole("button", { name: "1.5x", exact: true });
-  await expect(rateButton).toHaveClass(/bg-slate-900/);
+  await expect(rateButton).toHaveAttribute("aria-pressed", "true");
 
   // 2) Telemetry graph starts collapsed.
   const telemetryToggle = page.getByRole("button", { name: "波形グラフを表示" });
