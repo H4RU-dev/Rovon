@@ -539,16 +539,18 @@ export const EN_MESSAGES: AppMessages = {
       genericError: "Failed to change username. Please check your connection and try again.",
     },
     deleteAccountDialog: {
-      step1Title: "Delete your account? (Step 1 of 2)",
+      step1Title: "Confirm account deletion (Step 1 of 2)",
       step1Desc:
-        'Deleting account "@{username}" permanently erases the following data from the database. This action cannot be undone.',
-      bulletEraseAccount: "Your account (@{username}) is physically erased and cannot be recovered.",
-      bulletInvalidateSessions: "All active login sessions are invalidated immediately.",
+        'Deleting account "@{username}" will permanently delete all of the following data on Rovon. This action cannot be undone.',
+      bulletEraseAccount:
+        'Account information: All registration details for "@{username}" will be deleted and cannot be restored later.',
+      bulletInvalidateSessions:
+        "Sign-in status: You will be signed out of all sessions, including other browsers and devices.",
       bulletDeletePersonal:
-        "Your Personal workspace and its {count} dataset(s) are permanently deleted (original directories for linked datasets are preserved).",
+        "Personal workspace data: Your personal workspace and its datasets ({count}) will be deleted. Original files on your PC imported via link will not be affected.",
       bulletLeaveSharedTeams:
-        "You will be removed from {count} shared team(s) (shared team datasets remain intact).",
-      understandContinue: "I understand, continue",
+        "Shared teams: You will automatically leave {count} shared team(s). Datasets in shared teams will remain intact.",
+      understandContinue: "Agree and continue",
       step2Title: "Final confirmation: Delete account? (Step 2 of 2)",
       step2Desc:
         "Enter the current password for @{username} to confirm permanent account deletion.",
