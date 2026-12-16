@@ -11,6 +11,7 @@ import {
   createInitialWorkspaceLayout,
   enterFocusMode,
   exitFocusMode,
+  getLowestCommonSplitDirection,
   hidePipCamera,
   loadSavedWorkspaceLayout,
   MAX_LAYOUT_HISTORY,
@@ -100,6 +101,9 @@ describe("videoWorkspaceLayout", () => {
     expect(base.splitRoot.type).toBe("split");
     if (base.splitRoot.type !== "split") throw new Error("expected split");
     expect(base.splitRoot.direction).toBe("horizontal");
+    expect(getLowestCommonSplitDirection(base.splitRoot, "top", "wrist")).toBe(
+      "horizontal",
+    );
 
     // Drag wrist below top -> vertical split with top first.
     const vertical = applySplitDrop(base.splitRoot, "wrist", "top", "bottom");
@@ -107,6 +111,9 @@ describe("videoWorkspaceLayout", () => {
     if (vertical.type === "split") {
       expect(vertical.direction).toBe("vertical");
       expect(collectSplitLeafKeys(vertical)).toEqual(["top", "wrist"]);
+      expect(getLowestCommonSplitDirection(vertical, "top", "wrist")).toBe(
+        "vertical",
+      );
     }
 
     // Drag the lower wrist camera to the right of top -> side-by-side.
@@ -142,6 +149,11 @@ describe("videoWorkspaceLayout", () => {
         second: { type: "leaf", id: "right-leaf", cameraKey: "right" },
       },
     };
+
+    expect(getLowestCommonSplitDirection(root, "top", "wrist")).toBe("vertical");
+    expect(getLowestCommonSplitDirection(root, "wrist", "right")).toBe(
+      "horizontal",
+    );
 
     const moved = applySplitDrop(root, "wrist", "top", "right");
     expect(moved.type).toBe("split");

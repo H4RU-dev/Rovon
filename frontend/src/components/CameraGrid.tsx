@@ -28,7 +28,9 @@ import {
   computeWorkspaceGeometry,
   createEmptyLayoutHistory,
   createInitialWorkspaceLayout,
+  getLowestCommonSplitDirection,
   type DropZone,
+  type SplitDirection,
   enterFocusMode,
   exitFocusMode,
   hidePipCamera,
@@ -119,11 +121,16 @@ function CameraGridInner({
   const [dropTarget, setDropTarget] = useState<{
     cameraKey: string;
     zone: DropZone;
+    splitDirection: SplitDirection | null;
   } | null>(null);
   const [activeDividerId, setActiveDividerId] = useState<string | null>(null);
 
   const interactionRef = useRef<ActiveInteraction | null>(null);
-  const dropTargetRef = useRef<{ cameraKey: string; zone: DropZone } | null>(null);
+  const dropTargetRef = useRef<{
+    cameraKey: string;
+    zone: DropZone;
+    splitDirection: SplitDirection | null;
+  } | null>(null);
   dropTargetRef.current = dropTarget;
 
   useIsomorphicLayoutEffect(() => {
@@ -370,7 +377,11 @@ function CameraGridInner({
         }
         interaction.activated = true;
 
-        let matched: { cameraKey: string; zone: DropZone } | null = null;
+        let matched: {
+          cameraKey: string;
+          zone: DropZone;
+          splitDirection: SplitDirection | null;
+        } | null = null;
         for (const [key, rect] of Object.entries(geometryRef.current.rects)) {
           if (
             key === interaction.sourceCameraKey ||
@@ -385,13 +396,20 @@ function CameraGridInner({
             localY >= rect.top &&
             localY <= rect.top + rect.height
           ) {
+            const splitDirection = getLowestCommonSplitDirection(
+              layoutRef.current.splitRoot,
+              interaction.sourceCameraKey,
+              key,
+            );
             matched = {
               cameraKey: key,
+              splitDirection,
               zone: resolveDropZoneFromPointer(
                 localX - rect.left,
                 localY - rect.top,
                 rect.width,
                 rect.height,
+                splitDirection,
               ),
             };
             break;
@@ -795,7 +813,11 @@ function CameraGridInner({
           )}
 
           {dropTarget && dropTargetRect && (
-            <DropZoneOverlay targetRect={dropTargetRect} activeZone={dropTarget.zone} />
+            <DropZoneOverlay
+              targetRect={dropTargetRect}
+              activeZone={dropTarget.zone}
+              splitDirection={dropTarget.splitDirection}
+            />
           )}
         </div>
       )}

@@ -167,7 +167,7 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
   expect(Math.abs((pipAfterReload?.x ?? 0) - (pipAfterDrag?.x ?? 0))).toBeLessThan(10);
   expect(Math.abs((pipAfterReload?.y ?? 0) - (pipAfterDrag?.y ?? 0))).toBeLessThan(10);
 
-  // 8) Reset to Split mode, verify D&D onto side/center of sibling swaps horizontally, and Ctrl+Z / Ctrl+Y undoes/redoes it.
+  // 8) Horizontal siblings expose Swap at the sides, and Ctrl+Z / Ctrl+Y undoes/redoes it.
   await resetBtn.click();
   await expect(topTile).toHaveAttribute("data-camera-role", "split");
   await expect(wristTile).toHaveAttribute("data-camera-role", "split");
@@ -185,17 +185,30 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
   await page.mouse.move(dragStartX, dragStartY);
   await page.mouse.down();
 
-  // Directional edge zones remain compact, with the remaining area dedicated to Swap.
+  // Top/Bottom remain available; horizontal siblings do not expose Left/Right.
   await page.mouse.move(
-    splitWristBox.x + splitWristBox.width * 0.5,
+    splitWristBox.x + splitWristBox.width * 0.05,
     splitWristBox.y + splitWristBox.height * 0.05,
     { steps: 4 },
   );
   await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "top");
+  await expect
+    .poll(async () => {
+      const box = await dropOverlay.boundingBox();
+      return Math.abs((box?.width ?? 0) - splitWristBox.width);
+    })
+    .toBeLessThan(2);
+
+  await page.mouse.move(
+    splitWristBox.x + splitWristBox.width * 0.95,
+    splitWristBox.y + splitWristBox.height * 0.95,
+    { steps: 4 },
+  );
+  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "bottom");
 
   await page.mouse.move(
     splitWristBox.x + splitWristBox.width * 0.05,
-    splitWristBox.y + splitWristBox.height * 0.05,
+    splitWristBox.y + splitWristBox.height * 0.5,
     { steps: 4 },
   );
   await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "center");
@@ -207,7 +220,7 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
     splitWristBox.y + splitWristBox.height * 0.5,
     { steps: 4 },
   );
-  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "right");
+  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "center");
 
   await page.mouse.move(dropTargetX, dropTargetY, { steps: 6 });
   await page.mouse.up();
@@ -261,17 +274,36 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
   );
   await page.mouse.down();
   await page.mouse.move(
-    stackedTopBox.x + stackedTopBox.width * 0.95,
-    stackedTopBox.y + stackedTopBox.height * 0.5,
+    stackedTopBox.x + stackedTopBox.width * 0.5,
+    stackedTopBox.y + stackedTopBox.height * 0.05,
+    { steps: 4 },
+  );
+  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "center");
+  await page.mouse.move(
+    stackedTopBox.x + stackedTopBox.width * 0.24,
+    stackedTopBox.y + stackedTopBox.height * 0.05,
     { steps: 6 },
   );
+  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "left");
+  await expect
+    .poll(async () => {
+      const box = await dropOverlay.boundingBox();
+      return Math.abs((box?.width ?? 0) - stackedTopBox.width * 0.26);
+    })
+    .toBeLessThan(2);
+  await expect
+    .poll(async () => {
+      const box = await dropOverlay.boundingBox();
+      return Math.abs((box?.height ?? 0) - stackedTopBox.height);
+    })
+    .toBeLessThan(2);
   await page.mouse.up();
   const restoredTopBox = await topTile.boundingBox();
   const restoredWristBox = await wristTile.boundingBox();
   if (!restoredTopBox || !restoredWristBox) {
     throw new Error("Expected restored side-by-side tile bounds");
   }
-  expect(restoredWristBox.x).toBeGreaterThan(restoredTopBox.x);
+  expect(restoredWristBox.x).toBeLessThan(restoredTopBox.x);
 
   await page.mouse.move(
     restoredWristBox.x + restoredWristBox.width * 0.5,
@@ -296,15 +328,16 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
   );
   await page.mouse.down();
   await page.mouse.move(
-    stackedAgainTopBox.x + stackedAgainTopBox.width * 0.05,
-    stackedAgainTopBox.y + stackedAgainTopBox.height * 0.5,
+    stackedAgainTopBox.x + stackedAgainTopBox.width * 0.76,
+    stackedAgainTopBox.y + stackedAgainTopBox.height * 0.95,
     { steps: 6 },
   );
+  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "right");
   await page.mouse.up();
-  const restoredLeftTopBox = await topTile.boundingBox();
-  const restoredLeftWristBox = await wristTile.boundingBox();
-  if (!restoredLeftTopBox || !restoredLeftWristBox) {
-    throw new Error("Expected left restored side-by-side tile bounds");
+  const restoredRightTopBox = await topTile.boundingBox();
+  const restoredRightWristBox = await wristTile.boundingBox();
+  if (!restoredRightTopBox || !restoredRightWristBox) {
+    throw new Error("Expected right restored side-by-side tile bounds");
   }
-  expect(restoredLeftWristBox.x).toBeLessThan(restoredLeftTopBox.x);
+  expect(restoredRightWristBox.x).toBeGreaterThan(restoredRightTopBox.x);
 });
