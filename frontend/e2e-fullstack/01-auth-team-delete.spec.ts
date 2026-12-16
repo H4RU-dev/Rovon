@@ -58,9 +58,9 @@ test("registers against real PostgreSQL, enforces owned-team deletion blocker, d
     await deleteAccountBtn.click();
 
     await expect(
-      page.getByRole("heading", { name: /アカウントを削除しますか？（ステップ 1 \/ 2）/ }),
+      page.getByRole("heading", { name: /アカウント削除の確認（ステップ 1 \/ 2）/ }),
     ).toBeVisible();
-    await page.getByRole("button", { name: "理解しました、次へ進む" }).click();
+    await page.getByRole("button", { name: "注意事項に同意して次へ" }).click();
 
     await page.locator("#delete-account-password").fill(password);
     await page.getByRole("button", { name: "アカウントを完全に削除する" }).click();
