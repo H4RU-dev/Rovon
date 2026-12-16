@@ -67,12 +67,12 @@ export function DatasetTableRow({
       onClick={() => onOpenStudio(ds.id, ds.team_id)}
       className="group cursor-pointer transition-colors duration-100 hover:bg-neutral-50 dark:hover:bg-neutral-900/80"
     >
-      <td className="px-6 py-3.5 sm:px-8">
-        <div className="flex items-center gap-2.5">
-          <span className="text-[15px] font-semibold text-neutral-950 group-hover:text-[#0a4c95] dark:text-neutral-100 dark:group-hover:text-blue-400">
+      <td className="px-6 py-3 sm:px-8">
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-semibold text-neutral-950 group-hover:text-[#0a4c95] dark:text-neutral-100 dark:group-hover:text-blue-400">
             {displayName}
           </span>
-          <span className="rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
+          <span className="rounded border border-neutral-200 bg-neutral-50 px-1.5 py-0.5 font-mono text-xs font-medium text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
             {ds.codebase_version}
           </span>
         </div>
