@@ -125,6 +125,16 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
     .click();
   await expect(topTile).toHaveAttribute("data-camera-role", "main");
   await expect(wristTile).toHaveAttribute("data-camera-role", "pip");
+  const getTileZIndex = (tile: typeof topTile) =>
+    tile.evaluate((element) => {
+      const wrapper = element.parentElement;
+      return wrapper ? window.getComputedStyle(wrapper).zIndex : "";
+    });
+  expect(await getTileZIndex(topTile)).toBe("1");
+  expect(await getTileZIndex(wristTile)).toBe("20");
+  await wristTile.click();
+  expect(await getTileZIndex(wristTile)).toBe("21");
+  expect(await getTileZIndex(topTile)).toBe("1");
 
   // 5) Double-click wrist PiP -> swaps wrist to main and top to PiP.
   await wristTile.dblclick();
@@ -340,4 +350,104 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
     throw new Error("Expected right restored side-by-side tile bounds");
   }
   expect(restoredRightWristBox.x).toBeGreaterThan(restoredRightTopBox.x);
+});
+
+test("raises the last clicked PiP above other PiPs without covering the main camera", async ({
+  page,
+}) => {
+  const state = await installMockRovonApi(page, { initialUser: "alice01" });
+  const dataset = state.datasets.find((item) => item.id === "ds-so101");
+  const episodeState = state.episodeStateByDataset.get("ds-so101");
+  if (!dataset || !episodeState) {
+    throw new Error("Expected ds-so101 mock state");
+  }
+
+  for (const camera of [
+    { key: "observation.images.pip_a", label: "pip_a" },
+    { key: "observation.images.pip_b", label: "pip_b" },
+  ]) {
+    dataset.cameras.push({
+      key: camera.key,
+      label: camera.label,
+      width: 640,
+      height: 480,
+      fps: 30,
+      codec: "h264",
+      pix_fmt: "yuv420p",
+      is_depth_map: false,
+    });
+
+    for (const episode of episodeState.episodes) {
+      const streamUrl = `/api/datasets/ds-so101/videos/${camera.key}/0/0`;
+      const relativePath = `videos/${camera.key}/chunk-000/file-000.mp4`;
+      episode.cameras.push({
+        camera_key: camera.key,
+        label: camera.label,
+        chunk_index: 0,
+        file_index: 0,
+        relative_path: relativePath,
+        from_timestamp: 0,
+        to_timestamp: 3,
+        width: 640,
+        height: 480,
+        fps: 30,
+        codec: "h264",
+        stream_url: streamUrl,
+      });
+      episode.clips[0]?.cameras.push({
+        camera_key: camera.key,
+        label: camera.label,
+        chunk_index: 0,
+        file_index: 0,
+        relative_path: relativePath,
+        from_timestamp: 0,
+        to_timestamp: 3,
+        source_from_timestamp: 0,
+        source_to_timestamp: 3,
+        width: 640,
+        height: 480,
+        fps: 30,
+        codec: "h264",
+        stream_url: streamUrl,
+      });
+    }
+  }
+
+  await page.goto("/datasets/ds-so101");
+  const mainTile = page
+    .locator('[data-camera-key="observation.images.top"]:visible')
+    .first();
+  const firstPip = page
+    .locator('[data-camera-key="observation.images.pip_a"]:visible')
+    .first();
+  const secondPip = page
+    .locator('[data-camera-key="observation.images.pip_b"]:visible')
+    .first();
+  await mainTile
+    .getByRole("button", {
+      name: /^(このカメラをメイン表示（他はワイプ化）|Set as main camera \(others become PiP\))$/,
+    })
+    .click();
+  await expect(mainTile).toHaveAttribute("data-camera-role", "main");
+  await expect(firstPip).toHaveAttribute("data-camera-role", "pip");
+  await expect(secondPip).toHaveAttribute("data-camera-role", "pip");
+
+  const getTileZIndex = (tile: typeof mainTile) =>
+    tile.evaluate((element) => {
+      const wrapper = element.parentElement;
+      return wrapper ? window.getComputedStyle(wrapper).zIndex : "";
+    });
+  expect(await getTileZIndex(mainTile)).toBe("1");
+  expect(await getTileZIndex(firstPip)).toBe("20");
+  expect(await getTileZIndex(secondPip)).toBe("20");
+
+  await firstPip.click();
+  expect(await getTileZIndex(firstPip)).toBe("21");
+  expect(await getTileZIndex(secondPip)).toBe("20");
+  expect(await getTileZIndex(mainTile)).toBe("1");
+
+  await secondPip.click();
+  expect(await getTileZIndex(firstPip)).toBe("20");
+  expect(await getTileZIndex(secondPip)).toBe("21");
+  expect(await getTileZIndex(mainTile)).toBe("1");
 });

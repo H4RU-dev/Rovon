@@ -52,6 +52,7 @@ export interface CameraVideoTileProps {
   onToggleSolo?: (cameraKey: string) => void;
   onSwapPipWithMain?: (cameraKey: string) => void;
   onHidePip?: (cameraKey: string) => void;
+  onPipActivate?: (cameraKey: string) => void;
   onPipDragStart?: (cameraKey: string, event: ReactPointerEvent<HTMLDivElement>) => void;
   onPipResizeStart?: (
     cameraKey: string,
@@ -110,6 +111,7 @@ function CameraVideoTileInner({
   onToggleSolo,
   onSwapPipWithMain,
   onHidePip,
+  onPipActivate,
   onPipDragStart,
   onPipResizeStart,
   onAspectDetected,
@@ -321,6 +323,9 @@ function CameraVideoTileInner({
     <div
       data-camera-key={cameraInfo.key}
       data-camera-role={role}
+      onPointerDownCapture={
+        isPip ? () => onPipActivate?.(cameraInfo.key) : undefined
+      }
       onPointerDown={
         canDragSplitTile
           ? (event) => {

@@ -118,6 +118,7 @@ function CameraGridInner({
   const [panelSize, setPanelSize] = useState<{ width: number; height: number } | null>(null);
   const [aspectRevision, setAspectRevision] = useState(0);
   const [soloCameraKey, setSoloCameraKey] = useState<string | null>(null);
+  const [raisedPipCameraKey, setRaisedPipCameraKey] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<{
     cameraKey: string;
     zone: DropZone;
@@ -661,6 +662,10 @@ function CameraGridInner({
     [],
   );
 
+  const handlePipActivate = useCallback((cameraKey: string) => {
+    setRaisedPipCameraKey(cameraKey);
+  }, []);
+
   const handlePipResizeStart = useCallback(
     (
       cameraKey: string,
@@ -764,7 +769,10 @@ function CameraGridInner({
                         top: `${rect.top}px`,
                         width: `${rect.width}px`,
                         height: `${rect.height}px`,
-                        zIndex: rect.zIndex,
+                        zIndex:
+                          rect.role === "pip" && raisedPipCameraKey === camInfo.key
+                            ? rect.zIndex + 1
+                            : rect.zIndex,
                       }
                     : {
                         left: 0,
@@ -796,6 +804,7 @@ function CameraGridInner({
                   onToggleSolo={handleToggleSolo}
                   onSwapPipWithMain={handleSwapPipWithMain}
                   onHidePip={handleHidePip}
+                  onPipActivate={handlePipActivate}
                   onPipDragStart={handlePipDragStart}
                   onPipResizeStart={handlePipResizeStart}
                   onAspectDetected={handleAspectDetected}

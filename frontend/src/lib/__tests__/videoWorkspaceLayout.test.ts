@@ -409,7 +409,10 @@ describe("videoWorkspaceLayout", () => {
       pipWidth: 200,
       pipHeight: 150,
     });
+    expect(bounds.minX).toBe(4);
+    expect(bounds.maxX).toBe(796);
     expect(bounds.minY).toBe(28 + TILE_HEADER_HEIGHT_PX + PIP_EDGE_MARGIN_PX);
+    expect(bounds.maxY).toBe(446);
 
     // Within threshold of top-left corner -> snaps to (minX, minY)
     const snappedTL = snapPipPixelPosition(
@@ -424,15 +427,23 @@ describe("videoWorkspaceLayout", () => {
 
     // Within threshold of right edge, mid-height -> snaps X to maxX, keeps Y free
     const midY = Math.round((bounds.minY + bounds.maxY) / 2);
-    const snappedRight = snapPipPixelPosition(bounds.maxX - 10, midY, bounds);
+    const snappedRight = snapPipPixelPosition(
+      bounds.maxX - (PIP_MAGNET_THRESHOLD_PX - 1),
+      midY,
+      bounds,
+    );
     expect(snappedRight.left).toBe(bounds.maxX);
     expect(snappedRight.top).toBe(midY);
     expect(snappedRight.xPct).toBe(1);
 
-    // Outside threshold -> stays un-snapped
-    const free = snapPipPixelPosition(bounds.minX + 50, bounds.minY + 50, bounds);
-    expect(free.left).toBe(bounds.minX + 50);
-    expect(free.top).toBe(bounds.minY + 50);
+    // Just outside the small threshold -> stays un-snapped
+    const free = snapPipPixelPosition(
+      bounds.minX + PIP_MAGNET_THRESHOLD_PX + 1,
+      bounds.minY + PIP_MAGNET_THRESHOLD_PX + 1,
+      bounds,
+    );
+    expect(free.left).toBe(bounds.minX + PIP_MAGNET_THRESHOLD_PX + 1);
+    expect(free.top).toBe(bounds.minY + PIP_MAGNET_THRESHOLD_PX + 1);
 
     // disableSnap = true (Alt held) -> does not snap even inside threshold
     const altFree = snapPipPixelPosition(

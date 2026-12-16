@@ -93,8 +93,8 @@ export const DEFAULT_PIP_WIDTH_PCT = 0.24;
 export const MIN_PIP_WIDTH_PCT = 0.14;
 export const MAX_PIP_WIDTH_PCT = 0.45;
 export const PIP_MAX_HEIGHT_RATIO = 0.45;
-export const PIP_EDGE_MARGIN_PX = 12;
-export const PIP_MAGNET_THRESHOLD_PX = 14;
+export const PIP_EDGE_MARGIN_PX = 4;
+export const PIP_MAGNET_THRESHOLD_PX = 2;
 export const SPLIT_DIVIDER_HIT_PX = 6;
 
 const VALID_CORNERS = new Set<string>(PIP_CORNER_ORDER);
