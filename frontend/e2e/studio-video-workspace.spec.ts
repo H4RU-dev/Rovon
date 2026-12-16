@@ -178,11 +178,37 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
     throw new Error("Expected split tile bounding boxes");
   }
   const dragStartX = splitTopBox.x + splitTopBox.width / 2;
-  const dragStartY = splitTopBox.y + 14; // header bar
+  const dragStartY = splitTopBox.y + splitTopBox.height * 0.5;
   const dropTargetX = splitWristBox.x + splitWristBox.width * 0.8;
   const dropTargetY = splitWristBox.y + splitWristBox.height * 0.5;
+  const dropOverlay = page.locator("[data-drop-zone-overlay]");
   await page.mouse.move(dragStartX, dragStartY);
   await page.mouse.down();
+
+  // Directional edge zones remain compact, with the remaining area dedicated to Swap.
+  await page.mouse.move(
+    splitWristBox.x + splitWristBox.width * 0.5,
+    splitWristBox.y + splitWristBox.height * 0.05,
+    { steps: 4 },
+  );
+  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "top");
+
+  await page.mouse.move(
+    splitWristBox.x + splitWristBox.width * 0.05,
+    splitWristBox.y + splitWristBox.height * 0.05,
+    { steps: 4 },
+  );
+  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "center");
+  const swapClipPath = await dropOverlay.evaluate((element) => getComputedStyle(element).clipPath);
+  expect(swapClipPath).toContain("polygon");
+
+  await page.mouse.move(
+    splitWristBox.x + splitWristBox.width * 0.95,
+    splitWristBox.y + splitWristBox.height * 0.5,
+    { steps: 4 },
+  );
+  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "right");
+
   await page.mouse.move(dropTargetX, dropTargetY, { steps: 6 });
   await page.mouse.up();
 
@@ -203,4 +229,82 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
   const redoneTopBox = await topTile.boundingBox();
   const redoneWristBox = await wristTile.boundingBox();
   expect(redoneWristBox?.x ?? 0).toBeLessThan(redoneTopBox?.x ?? 0);
+
+  // Drag the lower wrist tile to the bottom of top, then to either side to restore a row.
+  await resetBtn.click();
+  const startingTopBox = await topTile.boundingBox();
+  const startingWristBox = await wristTile.boundingBox();
+  if (!startingTopBox || !startingWristBox) {
+    throw new Error("Expected reset split tile bounds");
+  }
+  await page.mouse.move(
+    startingWristBox.x + startingWristBox.width * 0.5,
+    startingWristBox.y + startingWristBox.height * 0.5,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    startingTopBox.x + startingTopBox.width * 0.5,
+    startingTopBox.y + startingTopBox.height * 0.95,
+    { steps: 6 },
+  );
+  await page.mouse.up();
+  const stackedTopBox = await topTile.boundingBox();
+  const stackedWristBox = await wristTile.boundingBox();
+  if (!stackedTopBox || !stackedWristBox) {
+    throw new Error("Expected stacked tile bounds");
+  }
+  expect(stackedWristBox.y).toBeGreaterThan(stackedTopBox.y);
+
+  await page.mouse.move(
+    stackedWristBox.x + stackedWristBox.width * 0.5,
+    stackedWristBox.y + stackedWristBox.height * 0.5,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    stackedTopBox.x + stackedTopBox.width * 0.95,
+    stackedTopBox.y + stackedTopBox.height * 0.5,
+    { steps: 6 },
+  );
+  await page.mouse.up();
+  const restoredTopBox = await topTile.boundingBox();
+  const restoredWristBox = await wristTile.boundingBox();
+  if (!restoredTopBox || !restoredWristBox) {
+    throw new Error("Expected restored side-by-side tile bounds");
+  }
+  expect(restoredWristBox.x).toBeGreaterThan(restoredTopBox.x);
+
+  await page.mouse.move(
+    restoredWristBox.x + restoredWristBox.width * 0.5,
+    restoredWristBox.y + restoredWristBox.height * 0.5,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    restoredTopBox.x + restoredTopBox.width * 0.5,
+    restoredTopBox.y + restoredTopBox.height * 0.95,
+    { steps: 6 },
+  );
+  await page.mouse.up();
+  const stackedAgainTopBox = await topTile.boundingBox();
+  const stackedAgainWristBox = await wristTile.boundingBox();
+  if (!stackedAgainTopBox || !stackedAgainWristBox) {
+    throw new Error("Expected second stacked tile bounds");
+  }
+
+  await page.mouse.move(
+    stackedAgainWristBox.x + stackedAgainWristBox.width * 0.5,
+    stackedAgainWristBox.y + stackedAgainWristBox.height * 0.5,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    stackedAgainTopBox.x + stackedAgainTopBox.width * 0.05,
+    stackedAgainTopBox.y + stackedAgainTopBox.height * 0.5,
+    { steps: 6 },
+  );
+  await page.mouse.up();
+  const restoredLeftTopBox = await topTile.boundingBox();
+  const restoredLeftWristBox = await wristTile.boundingBox();
+  if (!restoredLeftTopBox || !restoredLeftWristBox) {
+    throw new Error("Expected left restored side-by-side tile bounds");
+  }
+  expect(restoredLeftWristBox.x).toBeLessThan(restoredLeftTopBox.x);
 });

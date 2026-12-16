@@ -10,50 +10,99 @@ import type { CameraInfo } from "@/types/rovon";
 
 export const WORKSPACE_TOP_BAR_HEIGHT_PX = 32;
 
+const DROP_ZONE_CENTER_WIDTH_RATIO = 0.4;
+const DROP_ZONE_EDGE_HEIGHT_RATIO = 0.18;
+const DROP_ZONE_CENTER_START_RATIO = (1 - DROP_ZONE_CENTER_WIDTH_RATIO) / 2;
+const DROP_ZONE_CENTER_END_RATIO = 1 - DROP_ZONE_CENTER_START_RATIO;
+const DROP_ZONE_SIDE_WIDTH_RATIO = 0.18;
+const DROP_ZONE_SIDE_HEIGHT_RATIO = 0.4;
+const DROP_ZONE_SIDE_START_RATIO = (1 - DROP_ZONE_SIDE_HEIGHT_RATIO) / 2;
+const DROP_ZONE_SIDE_END_RATIO = 1 - DROP_ZONE_SIDE_START_RATIO;
+const DROP_ZONE_SWAP_CLIP_PATH = `polygon(
+  0 0,
+  ${DROP_ZONE_CENTER_START_RATIO * 100}% 0,
+  ${DROP_ZONE_CENTER_START_RATIO * 100}% ${DROP_ZONE_EDGE_HEIGHT_RATIO * 100}%,
+  ${DROP_ZONE_CENTER_END_RATIO * 100}% ${DROP_ZONE_EDGE_HEIGHT_RATIO * 100}%,
+  ${DROP_ZONE_CENTER_END_RATIO * 100}% 0,
+  100% 0,
+  100% ${DROP_ZONE_SIDE_START_RATIO * 100}%,
+  ${(1 - DROP_ZONE_SIDE_WIDTH_RATIO) * 100}% ${DROP_ZONE_SIDE_START_RATIO * 100}%,
+  ${(1 - DROP_ZONE_SIDE_WIDTH_RATIO) * 100}% ${DROP_ZONE_SIDE_END_RATIO * 100}%,
+  100% ${DROP_ZONE_SIDE_END_RATIO * 100}%,
+  100% 100%,
+  ${DROP_ZONE_CENTER_END_RATIO * 100}% 100%,
+  ${DROP_ZONE_CENTER_END_RATIO * 100}% ${(1 - DROP_ZONE_EDGE_HEIGHT_RATIO) * 100}%,
+  ${DROP_ZONE_CENTER_START_RATIO * 100}% ${(1 - DROP_ZONE_EDGE_HEIGHT_RATIO) * 100}%,
+  ${DROP_ZONE_CENTER_START_RATIO * 100}% 100%,
+  0 100%,
+  0 ${DROP_ZONE_SIDE_END_RATIO * 100}%,
+  ${DROP_ZONE_SIDE_WIDTH_RATIO * 100}% ${DROP_ZONE_SIDE_END_RATIO * 100}%,
+  ${DROP_ZONE_SIDE_WIDTH_RATIO * 100}% ${DROP_ZONE_SIDE_START_RATIO * 100}%,
+  0 ${DROP_ZONE_SIDE_START_RATIO * 100}%
+)`;
+
 export function resolveDropZoneFromPointer(
-  _localX: number,
+  localX: number,
   localY: number,
-  _width: number,
+  width: number,
   height: number,
 ): DropZone {
-  if (height <= 0) {
+  if (width <= 0 || height <= 0) {
     return "center";
   }
+  const nx = localX / width;
   const ny = localY / height;
-  if (ny < 0.18) return "top";
-  if (ny > 0.82) return "bottom";
+  const isCenterColumn =
+    nx >= DROP_ZONE_CENTER_START_RATIO && nx <= DROP_ZONE_CENTER_END_RATIO;
+  const isCenterRow =
+    ny >= DROP_ZONE_SIDE_START_RATIO && ny <= DROP_ZONE_SIDE_END_RATIO;
+  if (isCenterColumn && ny < DROP_ZONE_EDGE_HEIGHT_RATIO) return "top";
+  if (isCenterColumn && ny > 1 - DROP_ZONE_EDGE_HEIGHT_RATIO) return "bottom";
+  if (isCenterRow && nx < DROP_ZONE_SIDE_WIDTH_RATIO) return "left";
+  if (isCenterRow && nx > 1 - DROP_ZONE_SIDE_WIDTH_RATIO) return "right";
   return "center";
 }
 
 function getDropHighlightStyle(
   zone: DropZone,
   rect: ComputedCameraRect,
-): { left: number; top: number; width: number; height: number } {
+): { left: number; top: number; width: number; height: number; clipPath?: string } {
   switch (zone) {
     case "left":
-      return { left: rect.left, top: rect.top, width: Math.round(rect.width * 0.5), height: rect.height };
-    case "right":
-      return {
-        left: rect.left + Math.round(rect.width * 0.5),
-        top: rect.top,
-        width: Math.round(rect.width * 0.5),
-        height: rect.height,
-      };
-    case "top":
-      return { left: rect.left, top: rect.top, width: rect.width, height: Math.round(rect.height * 0.5) };
-    case "bottom":
       return {
         left: rect.left,
-        top: rect.top + Math.round(rect.height * 0.5),
-        width: rect.width,
-        height: Math.round(rect.height * 0.5),
+        top: rect.top + rect.height * DROP_ZONE_SIDE_START_RATIO,
+        width: rect.width * DROP_ZONE_SIDE_WIDTH_RATIO,
+        height: rect.height * DROP_ZONE_SIDE_HEIGHT_RATIO,
+      };
+    case "right":
+      return {
+        left: rect.left + rect.width * (1 - DROP_ZONE_SIDE_WIDTH_RATIO),
+        top: rect.top + rect.height * DROP_ZONE_SIDE_START_RATIO,
+        width: rect.width * DROP_ZONE_SIDE_WIDTH_RATIO,
+        height: rect.height * DROP_ZONE_SIDE_HEIGHT_RATIO,
+      };
+    case "top":
+      return {
+        left: rect.left + rect.width * DROP_ZONE_CENTER_START_RATIO,
+        top: rect.top,
+        width: rect.width * DROP_ZONE_CENTER_WIDTH_RATIO,
+        height: rect.height * DROP_ZONE_EDGE_HEIGHT_RATIO,
+      };
+    case "bottom":
+      return {
+        left: rect.left + rect.width * DROP_ZONE_CENTER_START_RATIO,
+        top: rect.top + rect.height * (1 - DROP_ZONE_EDGE_HEIGHT_RATIO),
+        width: rect.width * DROP_ZONE_CENTER_WIDTH_RATIO,
+        height: rect.height * DROP_ZONE_EDGE_HEIGHT_RATIO,
       };
     case "center":
       return {
-        left: rect.left + 8,
-        top: rect.top + 8,
-        width: Math.max(0, rect.width - 16),
-        height: Math.max(0, rect.height - 16),
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        clipPath: DROP_ZONE_SWAP_CLIP_PATH,
       };
   }
 }
@@ -184,13 +233,17 @@ export function DropZoneOverlay({ targetRect, activeZone }: DropZoneOverlayProps
 
   return (
     <div
+      data-drop-zone-overlay={activeZone}
       style={{
         left: `${highlight.left}px`,
         top: `${highlight.top}px`,
         width: `${highlight.width}px`,
         height: `${highlight.height}px`,
+        clipPath: highlight.clipPath,
       }}
-      className="pointer-events-none absolute z-30 flex items-center justify-center rounded border-2 border-blue-500 bg-blue-500/20 transition-all duration-75"
+      className={`pointer-events-none absolute z-30 flex items-center justify-center border-2 border-blue-500 bg-blue-500/20 transition-all duration-75 ${
+        activeZone === "center" ? "" : "rounded"
+      }`}
     >
       <span className="rounded bg-blue-600 px-2 py-0.5 text-xs font-medium text-white">
         {labelMap[activeZone]}

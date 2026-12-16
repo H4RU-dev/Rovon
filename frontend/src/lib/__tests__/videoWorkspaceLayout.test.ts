@@ -29,6 +29,7 @@ import {
   swapPipWithMain,
   undoLayoutHistory,
   updateSplitRatio,
+  type SplitTreeNode,
 } from "@/lib/videoWorkspaceLayout";
 import { TILE_HEADER_HEIGHT_PX } from "@/lib/cameraLayout";
 import { installMockWindowStorage, type MockWindowStorageHandle } from "@/test/mockWindowStorage";
@@ -100,15 +101,15 @@ describe("videoWorkspaceLayout", () => {
     if (base.splitRoot.type !== "split") throw new Error("expected split");
     expect(base.splitRoot.direction).toBe("horizontal");
 
-    // Drag wrist to top of top -> vertical split with wrist first
-    const vertical = applySplitDrop(base.splitRoot, "wrist", "top", "top");
+    // Drag wrist below top -> vertical split with top first.
+    const vertical = applySplitDrop(base.splitRoot, "wrist", "top", "bottom");
     expect(vertical.type).toBe("split");
     if (vertical.type === "split") {
       expect(vertical.direction).toBe("vertical");
-      expect(collectSplitLeafKeys(vertical)).toEqual(["wrist", "top"]);
+      expect(collectSplitLeafKeys(vertical)).toEqual(["top", "wrist"]);
     }
 
-    // Drag wrist to right of top -> horizontal split with top first, wrist second
+    // Drag the lower wrist camera to the right of top -> side-by-side.
     const horizontal = applySplitDrop(vertical, "wrist", "top", "right");
     expect(horizontal.type).toBe("split");
     if (horizontal.type === "split") {
@@ -116,9 +117,47 @@ describe("videoWorkspaceLayout", () => {
       expect(collectSplitLeafKeys(horizontal)).toEqual(["top", "wrist"]);
     }
 
+    // Drag wrist to the left of top -> the opposite side-by-side order.
+    const horizontalLeft = applySplitDrop(vertical, "wrist", "top", "left");
+    expect(collectSplitLeafKeys(horizontalLeft)).toEqual(["wrist", "top"]);
+
     // Drag top to center of wrist -> swap camera keys
     const swapped = applySplitDrop(horizontal, "top", "wrist", "center");
     expect(collectSplitLeafKeys(swapped)).toEqual(["wrist", "top"]);
+  });
+
+  it("moves one of three cameras beside a target while retaining the other branch", () => {
+    const root: SplitTreeNode = {
+      type: "split",
+      id: "root",
+      direction: "vertical",
+      ratio: 0.6,
+      first: { type: "leaf", id: "top-leaf", cameraKey: "top" },
+      second: {
+        type: "split",
+        id: "lower-row",
+        direction: "horizontal",
+        ratio: 0.5,
+        first: { type: "leaf", id: "wrist-leaf", cameraKey: "wrist" },
+        second: { type: "leaf", id: "right-leaf", cameraKey: "right" },
+      },
+    };
+
+    const moved = applySplitDrop(root, "wrist", "top", "right");
+    expect(moved.type).toBe("split");
+    if (moved.type !== "split") throw new Error("expected split");
+    expect(moved.direction).toBe("vertical");
+    expect(moved.ratio).toBe(root.ratio);
+    expect(moved.first.type).toBe("split");
+    if (moved.first.type === "split") {
+      expect(moved.first.direction).toBe("horizontal");
+      expect(collectSplitLeafKeys(moved.first)).toEqual(["top", "wrist"]);
+    }
+    expect(moved.second.type).toBe("leaf");
+    if (moved.second.type === "leaf") {
+      expect(moved.second.cameraKey).toBe("right");
+    }
+    expect(collectSplitLeafKeys(moved)).toEqual(["top", "wrist", "right"]);
   });
 
   it("handles moving a sibling leaf node across a 3-camera split tree", () => {

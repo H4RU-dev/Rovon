@@ -72,7 +72,7 @@ type ActiveInteraction =
       startLayout: VideoWorkspaceLayout;
     }
   | {
-      kind: "header-drag";
+      kind: "tile-drag";
       sourceCameraKey: string;
       startX: number;
       startY: number;
@@ -360,7 +360,7 @@ function CameraGridInner({
         return;
       }
 
-      if (interaction.kind === "header-drag") {
+      if (interaction.kind === "tile-drag") {
         const dist = Math.hypot(
           event.clientX - interaction.startX,
           event.clientY - interaction.startY,
@@ -486,7 +486,7 @@ function CameraGridInner({
         return;
       }
 
-      if (interaction.kind === "header-drag") {
+      if (interaction.kind === "tile-drag") {
         const target = dropTargetRef.current;
         setDropTarget(null);
         if (interaction.activated && target) {
@@ -606,12 +606,12 @@ function CameraGridInner({
     [],
   );
 
-  const handleHeaderDragStart = useCallback(
+  const handleTileDragStart = useCallback(
     (cameraKey: string, event: ReactPointerEvent<HTMLDivElement>) => {
       if (event.button !== 0) return;
       event.preventDefault();
       interactionRef.current = {
-        kind: "header-drag",
+        kind: "tile-drag",
         sourceCameraKey: cameraKey,
         startX: event.clientX,
         startY: event.clientY,
@@ -773,7 +773,7 @@ function CameraGridInner({
                   pipCorner={rect?.corner}
                   playbackStore={playbackStore}
                   spritePreviewStore={spritePreviewStore}
-                  onHeaderDragStart={handleHeaderDragStart}
+                  onDragStart={handleTileDragStart}
                   onToggleFocus={handleToggleFocus}
                   onToggleSolo={handleToggleSolo}
                   onSwapPipWithMain={handleSwapPipWithMain}
