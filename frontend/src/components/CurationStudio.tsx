@@ -7,17 +7,19 @@ import { HeaderBar } from "@/components/HeaderBar";
 import { ImportDatasetModal } from "@/components/ImportDatasetModal";
 import { InspectorPane } from "@/components/InspectorPane";
 import { StudioNotFoundView } from "@/components/studio/StudioNotFoundView";
+import { StudioNotificationBanner } from "@/components/studio/StudioNotificationBanner";
 import { useConflictResolution } from "@/components/studio/useConflictResolution";
 import { useEpisodeSelection } from "@/components/studio/useEpisodeSelection";
 import { useStudioBootstrap } from "@/components/studio/useStudioBootstrap";
-import { useStudioEvents } from "@/components/studio/useStudioEvents";
+import { useStudioEvents, type SseConnectionState } from "@/components/studio/useStudioEvents";
 import { useStudioMutations } from "@/components/studio/useStudioMutations";
 import { useStudioResultAppliers } from "@/components/studio/useStudioResultAppliers";
 import { useStudioShortcuts } from "@/components/studio/useStudioShortcuts";
 import { TelemetryGraph } from "@/components/TelemetryGraph";
 import { TimelineControls } from "@/components/TimelineControls";
-import { exportDatasetZip, triggerScan } from "@/lib/api";
-import { DEFAULT_FPS, getClipsSignature } from "@/lib/clipPlayback";
+import { exportDatasetZip, fetchEpisodeDetail, triggerScan } from "@/lib/api";
+import { DEFAULT_FPS, detailToEpisodeSummary, getClipsSignature } from "@/lib/clipPlayback";
+import type { EditDraftDirtyState } from "@/lib/collaboration";
 import { LruCache } from "@/lib/lruCache";
 import { PlaybackStore } from "@/lib/playbackStore";
 import { useRovonSettings } from "@/lib/settings";
@@ -128,7 +130,11 @@ export function CurationStudio({
   const [activeClipIndex, setActiveClipIndex] = useState<number>(0);
   const [isWaitingForSyncBarrier, setIsWaitingForSyncBarrier] = useState<boolean>(false);
   const [remoteUpdatedNotice, setRemoteUpdatedNotice] = useState<boolean>(false);
+  const [autoMergedNotice, setAutoMergedNotice] = useState<boolean>(false);
+  const [isApplyingRemote, setIsApplyingRemote] = useState<boolean>(false);
   const [draftSyncRevision, setDraftSyncRevision] = useState<number>(0);
+  const [partialSyncRevision, setPartialSyncRevision] = useState<number>(0);
+  const [sseConnectionState, setSseConnectionState] = useState<SseConnectionState>("connected");
 
   const playbackStore = useMemo(() => new PlaybackStore(), []);
   const playbackStoreRef = useRef<PlaybackStore>(playbackStore);
@@ -334,35 +340,38 @@ export function CurationStudio({
   const canEdit = Boolean(activePermissions?.can_edit);
   const canImport = Boolean(activePermissions?.can_import);
   const canExport = Boolean(activePermissions?.can_export);
-  const canForceRelease = Boolean(activePermissions?.can_manage_members);
-  const initialTeamAutoLock = Boolean(
-    selectedTeamSummary?.episode_auto_lock && !selectedTeamSummary?.is_personal,
-  );
 
   const presence = useEpisodePresence({
     datasetId: selectedDatasetId,
     selectedEpisodeId,
     currentUserId: authSession.user.id,
     canEdit,
-    initialEpisodeAutoLock: initialTeamAutoLock,
     showViewers: settings.showPresenceViewers,
-    playbackStore,
   });
 
-  const canEditCurrentEpisode =
-    canEdit &&
-    !presence.lockedByOther &&
-    !presence.isIdleReleased &&
-    !presence.takenOverByOwnOtherTab;
+  const canEditCurrentEpisode = canEdit;
+  const hasLocalEditIntentRef = useRef<boolean>(false);
+  const canEditRef = useRef<boolean>(canEdit);
+  canEditRef.current = canEdit;
 
   const refreshPresenceRef = useRef(presence.refreshPresence);
   refreshPresenceRef.current = presence.refreshPresence;
-  const setAutoLockFromServerRef = useRef(presence.setEpisodeAutoLockFromServer);
-  setAutoLockFromServerRef.current = presence.setEpisodeAutoLockFromServer;
+
+  const handleDirtyStateChange = useCallback((state: EditDraftDirtyState) => {
+    hasLocalEditIntentRef.current = state.isDirty;
+  }, []);
 
   useEffect(() => {
+    hasLocalEditIntentRef.current = false;
     setRemoteUpdatedNotice(false);
+    setAutoMergedNotice(false);
   }, [selectedDatasetId, selectedEpisodeId]);
+
+  useEffect(() => {
+    if (!autoMergedNotice) return undefined;
+    const timer = window.setTimeout(() => setAutoMergedNotice(false), 4500);
+    return () => window.clearTimeout(timer);
+  }, [autoMergedNotice]);
 
   useStudioEvents({
     selectedDatasetId,
@@ -375,14 +384,16 @@ export function CurationStudio({
     episodeDetailCacheRef,
     playbackStoreRef,
     refreshPresenceRef,
-    setAutoLockFromServerRef,
+    hasLocalEditIntentRef,
+    canEditRef,
     loadTeamWorkspace,
     silentlySyncDatasetWindow,
     setAllEpisodes,
     setEpisodeDetail,
     setCommittedMediaDetail,
     setRemoteUpdatedNotice,
-    setTeams,
+    setDraftSyncRevision,
+    setSseConnectionState,
   });
 
   const getKnownEpisodeVersion = useCallback((episodeId: string): number | undefined => {
@@ -417,6 +428,8 @@ export function CurationStudio({
       setCommittedMediaDetail,
       setHistoryState,
       setRemoteUpdatedNotice,
+      setAutoMergedNotice,
+      setDraftSyncRevision,
       setActiveEpisodeCount,
       setDeletedEpisodeCount,
       setTotalMatchingCount,
@@ -433,7 +446,6 @@ export function CurationStudio({
     selectedDatasetId,
     showConflictModal: settings.showConflictModal,
     playbackStore,
-    refreshPresence: presence.refreshPresence,
     refreshAfterConflict,
     applyInPlaceEditResult,
     applyStructuralEditResult,
@@ -455,7 +467,6 @@ export function CurationStudio({
     episodeDetailRef,
     allEpisodesRef,
     getKnownEpisodeVersion,
-    recordPresenceActivity: presence.recordActivity,
     setIsMutatingEpisode,
     setSelectedMergeIds,
     setErrorMessage,
@@ -465,6 +476,43 @@ export function CurationStudio({
     applyBulkEpisodeDeletionState,
     handleEditFailure,
   });
+
+  const handleApplyRemoteUpdate = useCallback(async () => {
+    const targetId = selectedEpisodeIdRef.current;
+    const datasetId = selectedDatasetIdRef.current;
+    if (!targetId) {
+      setRemoteUpdatedNotice(false);
+      return;
+    }
+    setIsApplyingRemote(true);
+    try {
+      const fresh = await fetchEpisodeDetail(targetId, undefined, { includePreview: false });
+      episodeDetailCacheRef.current.set(fresh.id, fresh);
+      setAllEpisodes((prev) =>
+        prev.map((ep) => (ep.id === fresh.id ? detailToEpisodeSummary(fresh) : ep)),
+      );
+      if (selectedEpisodeIdRef.current === fresh.id) {
+        episodeDetailRef.current = fresh;
+        setEpisodeDetail(fresh);
+        setCommittedMediaDetail(fresh);
+        setHistoryState(fresh.history);
+        setPartialSyncRevision((prev) => prev + 1);
+        playbackStoreRef.current.setEpisode(fresh, {
+          preservePlayback: true,
+          frameBeforeEdit: playbackStoreRef.current.getLiveFrame(),
+          cacheVersion: scanRevisionRef.current,
+        });
+      }
+      setRemoteUpdatedNotice(false);
+    } catch {
+      setRemoteUpdatedNotice(false);
+      if (datasetId) {
+        await silentlySyncDatasetWindow(datasetId, undefined);
+      }
+    } finally {
+      setIsApplyingRemote(false);
+    }
+  }, [silentlySyncDatasetWindow]);
 
   const handleRescan = useCallback(async () => {
     setIsScanning(true);
@@ -605,7 +653,6 @@ export function CurationStudio({
     canImport,
     canExport,
     presenceByEpisode: presence.presenceByEpisode,
-    episodeAutoLock: presence.episodeAutoLock,
     onSearchChange: setSearchQuery,
     onToggleMergeId: handleToggleMergeId,
     onClearMergeSelection: handleClearMergeSelection,
@@ -623,20 +670,10 @@ export function CurationStudio({
     isLoading: isLoadingDataset,
     isMutating: isMutatingEpisode,
     canEdit: canEditCurrentEpisode,
-    hasBaseEditPermission: canEdit,
-    lockedByOther: presence.lockedByOther,
     otherEditorsOnEpisode: presence.otherEditorsOnEpisode,
-    isIdleReleased: presence.isIdleReleased,
-    idleWarningSecondsLeft: presence.idleWarningSecondsLeft,
-    takenOverByOwnOtherTab: presence.takenOverByOwnOtherTab,
-    canForceRelease,
-    episodeAutoLock: presence.episodeAutoLock,
-    remoteUpdatedNotice,
     draftSyncRevision,
-    onContinueEditing: () => void presence.continueEditing(),
-    onResumeEditing: () => void presence.resumeEditing(),
-    onForceReleaseLock: (epId: string) => void presence.forceReleaseLock(epId, false),
-    onApplyRemoteUpdate: () => setRemoteUpdatedNotice(false),
+    partialSyncRevision,
+    onDirtyStateChange: handleDirtyStateChange,
     onRestoreEpisode: mutations.handleRestoreEpisode,
     onTrimEpisode: (epId: string, s: number, e: number) => void mutations.handleTrimEpisode(epId, s, e),
     onResetTrim: (epId: string) => void mutations.handleResetTrim(epId),
@@ -666,7 +703,6 @@ export function CurationStudio({
         canImport={canImport}
         selectedEpisodeIndex={selectedEpisodeIndex}
         selectedEpisodeDeleted={selectedEpisodeDeleted}
-        errorMessage={errorMessage}
         isScanning={isScanning}
         isMutating={isMutatingEpisode}
         history={historyState}
@@ -680,7 +716,7 @@ export function CurationStudio({
         showConflictModal={settings.showConflictModal}
         collaborators={presence.visibleParticipants}
         selfScopedActorId={presence.selfScopedActorId}
-        episodeAutoLock={presence.episodeAutoLock}
+        sseConnectionState={sseConnectionState}
         authSession={authSession}
         isLoggingOut={isLoggingOut}
         logoutError={logoutError}
@@ -699,11 +735,15 @@ export function CurationStudio({
         onLogout={onLogout}
       />
 
-      {errorMessage && (
-        <div className="shrink-0 border-b border-rose-200 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 md:hidden dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300">
-          {errorMessage}
-        </div>
-      )}
+      <StudioNotificationBanner
+        errorMessage={errorMessage}
+        remoteUpdatedNotice={remoteUpdatedNotice}
+        autoMergedNotice={autoMergedNotice}
+        isApplyingRemote={isApplyingRemote}
+        onApplyRemoteUpdate={() => void handleApplyRemoteUpdate()}
+        onDismissError={() => setErrorMessage("")}
+        onDismissAutoMerged={() => setAutoMergedNotice(false)}
+      />
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {showLeftPane && (

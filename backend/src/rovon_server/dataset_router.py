@@ -494,7 +494,7 @@ async def stream_dataset_events(
     scoped_actor_id = (
         build_scoped_actor_id(user_id, actor_id) if actor_id and actor_id.strip() else None
     )
-    team_id, _ = await authorize_dataset_access_with_team_short_lived(
+    team_id, initial_perms = await authorize_dataset_access_with_team_short_lived(
         request.app, auth_ctx.user, dataset_id, "can_view"
     )
 
@@ -503,10 +503,11 @@ async def stream_dataset_events(
         user_id=str(user_id),
         team_id=str(team_id),
         session_id=str(session_id),
+        actor_id=scoped_actor_id,
     )
     _, queue = entry
 
-    async def _still_authorized() -> bool:
+    async def _check_access() -> tuple[bool, bool]:
         return await verify_sse_dataset_access_short_lived(
             request.app,
             user_id=user_id,
@@ -516,6 +517,7 @@ async def stream_dataset_events(
 
     async def _event_stream() -> AsyncIterator[str]:
         sent_events = 0
+        last_can_edit = bool(initial_perms.can_edit)
         try:
             yield ": connected\n\n"
             while max_events is None or sent_events < max_events:
@@ -523,22 +525,23 @@ async def stream_dataset_events(
                     break
                 try:
                     event = await asyncio.wait_for(queue.get(), timeout=SSE_HEARTBEAT_INTERVAL_S)
-                    if event.get("type") == "access_changed":
-                        if not await _still_authorized():
-                            yield (
-                                "event: access_revoked\n"
-                                f"data: {json.dumps({'type': 'access_revoked', 'dataset_id': dataset_id}, separators=(',', ':'))}\n\n"
-                            )
-                            break
-                        continue
-                    if not await _still_authorized():
+                    still_view, current_can_edit = await _check_access()
+                    if not still_view:
                         yield (
                             "event: access_revoked\n"
                             f"data: {json.dumps({'type': 'access_revoked', 'dataset_id': dataset_id}, separators=(',', ':'))}\n\n"
                         )
                         break
+                    if current_can_edit != last_can_edit:
+                        last_can_edit = current_can_edit
+                        yield (
+                            "event: permissions_changed\n"
+                            f"data: {json.dumps({'type': 'permissions_changed', 'dataset_id': dataset_id, 'can_edit': current_can_edit}, separators=(',', ':'))}\n\n"
+                        )
+                    if event.get("type") == "access_changed":
+                        continue
                     event_type = str(event.get("type") or "dataset_mutated")
-                    if event_type in ("presence_changed", "team_settings_changed"):
+                    if event_type == "presence_changed":
                         yield f"event: {event_type}\ndata: {json.dumps(event, separators=(',', ':'))}\n\n"
                     else:
                         yield f"event: dataset_mutated\ndata: {json.dumps(event, separators=(',', ':'))}\n\n"
@@ -546,16 +549,25 @@ async def stream_dataset_events(
                 except TimeoutError:
                     if await request.is_disconnected():
                         break
-                    if not await _still_authorized():
+                    still_view, current_can_edit = await _check_access()
+                    if not still_view:
                         yield (
                             "event: access_revoked\n"
                             f"data: {json.dumps({'type': 'access_revoked', 'dataset_id': dataset_id}, separators=(',', ':'))}\n\n"
                         )
                         break
+                    if current_can_edit != last_can_edit:
+                        last_can_edit = current_can_edit
+                        yield (
+                            "event: permissions_changed\n"
+                            f"data: {json.dumps({'type': 'permissions_changed', 'dataset_id': dataset_id, 'can_edit': current_can_edit}, separators=(',', ':'))}\n\n"
+                        )
                     yield ": ping\n\n"
         finally:
             dataset_event_hub.unregister(dataset_id, entry)
-            if scoped_actor_id is not None:
+            if scoped_actor_id is not None and not dataset_event_hub.has_actor(
+                dataset_id, scoped_actor_id
+            ):
                 with suppress(Exception):
                     await run_with_short_lived_db(
                         request.app,

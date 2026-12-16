@@ -579,7 +579,7 @@ def get_episode_detail(
 def set_episode_deleted(
     episode_id: str,
     is_deleted: bool,
-    expected_version: int | None = None,
+    expected_version: int,
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,

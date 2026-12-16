@@ -69,7 +69,7 @@ def build_team_summary(
         my_permissions=resolve_member_permissions(member.role, member.permissions_json),
         member_count=member_count,
         dataset_count=dataset_count,
-        episode_auto_lock=bool(team.episode_auto_lock and not team.is_personal),
+        episode_auto_lock=False,
         created_at=as_utc_iso(team.created_at),
         updated_at=as_utc_iso(team.updated_at),
     )

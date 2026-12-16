@@ -14,7 +14,6 @@ from sqlalchemy.orm import Session
 from .authorization import AuthorizedTeamContext, authorize_team_access, resolve_member_permissions
 from .database import Team, TeamMember, User
 from .models import TeamDetailResponse
-from .presence import is_default_episode_auto_lock_enabled
 from .team_common import (
     DEFAULT_TEAM_NAME,
     DEFAULT_TEAM_SLUG,
@@ -42,7 +41,6 @@ from .team_members import (
     transfer_team_ownership,
     update_team,
     update_team_member,
-    update_team_settings,
 )
 
 
@@ -74,7 +72,7 @@ def ensure_default_team(db: Session) -> Team:
             name=DEFAULT_TEAM_NAME,
             is_personal=False,
             is_default=True,
-            episode_auto_lock=is_default_episode_auto_lock_enabled(),
+            episode_auto_lock=False,
             created_by=None,
             created_at=now,
             updated_at=now,
@@ -329,5 +327,4 @@ __all__ = [
     "transfer_team_ownership",
     "update_team",
     "update_team_member",
-    "update_team_settings",
 ]

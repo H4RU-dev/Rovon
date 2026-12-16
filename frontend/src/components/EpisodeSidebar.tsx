@@ -34,7 +34,6 @@ interface EpisodeSidebarProps {
   canImport?: boolean;
   canExport?: boolean;
   presenceByEpisode?: Map<string, PresenceParticipant[]>;
-  episodeAutoLock?: boolean;
   onSearchChange: (query: string) => void;
   onSelectEpisode: (episodeId: string) => void;
   onDeleteEpisode: (episodeId: string) => void;
@@ -76,7 +75,6 @@ function EpisodeSidebarInner({
   canImport = true,
   canExport = true,
   presenceByEpisode,
-  episodeAutoLock = false,
   onSearchChange,
   onSelectEpisode,
   onDeleteEpisode,
@@ -336,7 +334,6 @@ function EpisodeSidebarInner({
                       isMutating={isMutating}
                       canEdit={canEdit}
                       collaborators={presenceByEpisode?.get(ep.id)}
-                      episodeAutoLock={episodeAutoLock}
                       onSelectEpisode={onSelectEpisode}
                       onDeleteEpisode={onDeleteEpisode}
                       onToggleMergeId={onToggleMergeId}

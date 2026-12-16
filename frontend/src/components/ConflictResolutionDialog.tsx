@@ -11,11 +11,12 @@ import { Button } from "@/components/ui/button";
 import { UserAvatar } from "@/components/UserAvatar";
 import { buildConflictSummary, type PendingConflictAction } from "@/lib/collaboration";
 import { formatMessage, useLocale } from "@/lib/i18n";
-import type { EpisodeDetail } from "@/types/rovon";
+import type { EditConflictReason, EpisodeDetail } from "@/types/rovon";
 
 export interface EditConflictDialogState {
   action: PendingConflictAction;
   serverEpisode: EpisodeDetail | null;
+  reason?: EditConflictReason | null;
 }
 
 interface ConflictResolutionDialogProps {
@@ -40,8 +41,22 @@ export function ConflictResolutionDialog({
     return null;
   }
 
-  const summary = buildConflictSummary(conflict.action, conflict.serverEpisode);
+  const summary = buildConflictSummary(
+    conflict.action,
+    conflict.serverEpisode,
+    conflict.reason ?? null,
+  );
   const latestUser = conflict.serverEpisode?.updated_by_user ?? null;
+
+  const conflictDescription = summary.isHistoryConflict
+    ? c.conflictModalHistoryDesc
+    : summary.isEpisodeMissing
+      ? c.conflictModalMissingDesc
+      : summary.reason === "deleted"
+        ? c.conflictModalDeletedDesc
+        : summary.reason === "structure_changed"
+          ? c.conflictModalStructureDesc
+          : c.conflictModalDesc;
 
   const fieldLabel = (field: string) => {
     switch (field) {
@@ -69,11 +84,7 @@ export function ConflictResolutionDialog({
             </AlertDialogTitle>
           </div>
           <AlertDialogDescription className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-neutral-400">
-            {summary.isHistoryConflict
-              ? c.conflictModalHistoryDesc
-              : summary.isEpisodeMissing
-                ? c.conflictModalMissingDesc
-                : c.conflictModalDesc}
+            {conflictDescription}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
@@ -127,11 +138,15 @@ export function ConflictResolutionDialog({
         <AlertDialogFooter className="flex flex-wrap items-center justify-end gap-2 border-t border-zinc-100 bg-zinc-50 px-5 py-3 dark:border-neutral-800 dark:bg-neutral-950">
           <Button
             type="button"
-            variant="outline"
+            variant={!summary.canOverwrite && !summary.isHistoryConflict ? "default" : "outline"}
             size="sm"
             disabled={isResolving}
             onClick={onAdoptLatest}
-            className="h-8 rounded border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            className={
+              !summary.canOverwrite && !summary.isHistoryConflict
+                ? "h-8 rounded bg-[#0a4c95] px-3 text-xs font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
+                : "h-8 rounded border-zinc-300 bg-white px-3 text-xs font-medium text-zinc-800 hover:bg-zinc-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+            }
           >
             {c.conflictAdoptLatest}
           </Button>
@@ -142,7 +157,7 @@ export function ConflictResolutionDialog({
               size="sm"
               disabled={isResolving}
               onClick={onSkipHistoryConflict}
-              className="h-8 rounded bg-neutral-900 px-3 text-xs font-medium text-white hover:bg-neutral-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200"
+              className="h-8 rounded bg-[#0a4c95] px-3 text-xs font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               {isResolving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
               <span>{c.conflictSkipHistory}</span>

@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildConflictSummary,
   buildScopedActorId,
+  computeEditDraftDirtyState,
   filterVisibleParticipants,
-  findEpisodeLockHolder,
   groupParticipantsByEpisode,
   isOwnScopedActor,
+  mergePartialRemoteEpisodeDrafts,
 } from "@/lib/collaboration";
 import type { EpisodeDetail, PresenceParticipant } from "@/types/rovon";
 
@@ -95,13 +96,13 @@ describe("collaboration helpers", () => {
     expect(filtered.map((p) => p.actor_id)).toEqual(["u1:t1", "u3:t3"]);
   });
 
-  it("groups participants by episode excluding self and finds lock holders", () => {
-    const locked = makeParticipant({
+  it("groups participants by episode excluding self and orders editors before viewers", () => {
+    const editor = makeParticipant({
       actor_id: "u2:t2",
       user_id: "u2",
       display_name: "Bob",
       episode_id: "ep1",
-      has_lock: true,
+      mode: "editing",
     });
     const viewer = makeParticipant({
       actor_id: "u3:t3",
@@ -110,22 +111,63 @@ describe("collaboration helpers", () => {
       episode_id: "ep1",
       can_edit: false,
       mode: "viewing",
-      has_lock: false,
     });
-    const self = makeParticipant({ actor_id: "u1:t1", episode_id: "ep1", has_lock: false });
+    const self = makeParticipant({ actor_id: "u1:t1", episode_id: "ep1" });
 
-    const grouped = groupParticipantsByEpisode([viewer, self, locked], "u1:t1");
+    const grouped = groupParticipantsByEpisode([viewer, self, editor], "u1:t1");
     expect(grouped.get("ep1")?.map((p) => p.actor_id)).toEqual(["u2:t2", "u3:t3"]);
-    expect(findEpisodeLockHolder([viewer, self, locked], "ep1", "u1:t1")?.actor_id).toBe("u2:t2");
-    expect(findEpisodeLockHolder([viewer, self], "ep1", "u1:t1")).toBeNull();
   });
 
-  it("builds conflict diff summaries with accurate overwrite and history flags", () => {
+  it("derives edit draft dirty state from baseline and clears automatically when reverted", () => {
+    const baseline = { task: "Pick cube", maxFrame: 49 };
+    expect(
+      computeEditDraftDirtyState({ taskDraft: "Pick cube", inFrame: 0, outFrame: 49 }, baseline),
+    ).toEqual({ isDirty: false, isTaskDirty: false, isTrimDirty: false });
+
+    expect(
+      computeEditDraftDirtyState({ taskDraft: "Pick red cube", inFrame: 0, outFrame: 49 }, baseline),
+    ).toEqual({ isDirty: true, isTaskDirty: true, isTrimDirty: false });
+
+    // Reverting task back to baseline returns cleanly to isDirty=false.
+    expect(
+      computeEditDraftDirtyState({ taskDraft: "Pick cube", inFrame: 0, outFrame: 49 }, baseline),
+    ).toEqual({ isDirty: false, isTaskDirty: false, isTrimDirty: false });
+
+    expect(
+      computeEditDraftDirtyState({ taskDraft: "Pick cube", inFrame: 5, outFrame: 40 }, baseline),
+    ).toEqual({ isDirty: true, isTaskDirty: false, isTrimDirty: true });
+  });
+
+  it("preserves dirty fields and syncs clean fields during partial Apply Latest", () => {
+    const oldBase = { task: "Original task", maxFrame: 49 };
+    const newBase = { task: "Remote task", maxFrame: 29 };
+
+    // Editing taskDraft locally while remote trimmed episode shorter -> preserve taskDraft, sync clean trim bounds.
+    expect(
+      mergePartialRemoteEpisodeDrafts(
+        { taskDraft: "Local task draft", inFrame: 0, outFrame: 49 },
+        oldBase,
+        newBase,
+      ),
+    ).toEqual({ taskDraft: "Local task draft", inFrame: 0, outFrame: 29 });
+
+    // Editing trim locally while remote updated task -> preserve trim (clamped to new maxFrame), sync clean task.
+    expect(
+      mergePartialRemoteEpisodeDrafts(
+        { taskDraft: "Original task", inFrame: 5, outFrame: 45 },
+        oldBase,
+        newBase,
+      ),
+    ).toEqual({ taskDraft: "Remote task", inFrame: 5, outFrame: 29 });
+  });
+
+  it("builds conflict diff summaries and disables overwrite on deleted or structure_changed", () => {
     const serverEp = makeEpisodeDetail({ task_summary: "Server task", length: 42 });
 
     const taskConflict = buildConflictSummary(
       { kind: "task", episodeId: "ep1", episodeIndex: 0, taskText: "Local task" },
       serverEp,
+      "field_conflict",
     );
     expect(taskConflict.canOverwrite).toBe(true);
     expect(taskConflict.isHistoryConflict).toBe(false);
@@ -135,13 +177,21 @@ describe("collaboration helpers", () => {
       serverValue: "Server task",
     });
 
-    const trimConflict = buildConflictSummary(
+    const deletedConflict = buildConflictSummary(
+      { kind: "task", episodeId: "ep1", episodeIndex: 0, taskText: "Local task" },
+      makeEpisodeDetail({ is_deleted: true }),
+      "deleted",
+    );
+    expect(deletedConflict.canOverwrite).toBe(false);
+    expect(deletedConflict.reason).toBe("deleted");
+
+    const structureConflict = buildConflictSummary(
       { kind: "trim", episodeId: "ep1", episodeIndex: 0, startFrame: 2, endFrame: 21 },
       serverEp,
+      "structure_changed",
     );
-    expect(trimConflict.canOverwrite).toBe(true);
-    expect(trimConflict.diffRows[0].localValue).toContain("[2..21]");
-    expect(trimConflict.diffRows[0].serverValue).toContain("42f");
+    expect(structureConflict.canOverwrite).toBe(false);
+    expect(structureConflict.reason).toBe("structure_changed");
 
     const missingEp = buildConflictSummary(
       { kind: "task", episodeId: "ep1", episodeIndex: 0, taskText: "Local task" },

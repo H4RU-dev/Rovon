@@ -14,20 +14,19 @@ import {
   updateEpisodeTask,
 } from "@/lib/api";
 import type { PendingConflictAction } from "@/lib/collaboration";
-import { formatMessage, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import type { PlaybackStore } from "@/lib/playbackStore";
 import type {
+  EditConflictReason,
   EditHistoryState,
   EditMutationResult,
   EpisodeDetail,
-  PresenceParticipant,
 } from "@/types/rovon";
 
 interface UseConflictResolutionParams {
   selectedDatasetId: string;
   showConflictModal: boolean;
   playbackStore: PlaybackStore;
-  refreshPresence: () => Promise<void>;
   refreshAfterConflict: (datasetId: string, affectedIds: string[]) => Promise<void>;
   applyInPlaceEditResult: (
     result: EditMutationResult,
@@ -54,11 +53,23 @@ interface UseConflictResolutionParams {
   setErrorMessage: React.Dispatch<React.SetStateAction<string>>;
 }
 
+function parseConflictReason(err: ApiError): EditConflictReason | null {
+  const raw = err.detailPayload?.reason;
+  if (
+    raw === "deleted" ||
+    raw === "structure_changed" ||
+    raw === "field_conflict" ||
+    raw === "history_conflict"
+  ) {
+    return raw;
+  }
+  return null;
+}
+
 export function useConflictResolution({
   selectedDatasetId,
   showConflictModal,
   playbackStore,
-  refreshPresence,
   refreshAfterConflict,
   applyInPlaceEditResult,
   applyStructuralEditResult,
@@ -73,20 +84,6 @@ export function useConflictResolution({
     useState<EditConflictDialogState | null>(null);
   const [isResolvingConflict, setIsResolvingConflict] = useState<boolean>(false);
 
-  const formatLockedError = useCallback(
-    (err: ApiError): string => {
-      const lockedBy = err.detailPayload?.locked_by as PresenceParticipant | undefined;
-      if (lockedBy && lockedBy.display_name && lockedBy.username) {
-        return formatMessage(messages.studio.collaboration.lockedApiError, {
-          name: lockedBy.display_name,
-          username: lockedBy.username,
-        });
-      }
-      return err.message;
-    },
-    [messages.studio.collaboration.lockedApiError],
-  );
-
   const handleEditFailure = useCallback(
     async (
       err: unknown,
@@ -94,37 +91,35 @@ export function useConflictResolution({
       pendingAction: PendingConflictAction,
       affectedIds: string[],
     ) => {
-      if (err instanceof ApiError && err.status === 423) {
-        void refreshPresence();
-        setErrorMessage(formatLockedError(err));
-        return;
-      }
       if (err instanceof ApiError && err.status === 409 && selectedDatasetId) {
         if (!showConflictModal) {
           void refreshAfterConflict(selectedDatasetId, affectedIds);
           setErrorMessage(messages.studio.collaboration.conflictAutoSyncedNotice);
           return;
         }
+        const reason = parseConflictReason(err);
+        const targetDetailId =
+          "episodeId" in pendingAction && pendingAction.episodeId
+            ? pendingAction.episodeId
+            : affectedIds[0] ?? null;
         let serverEpisode: EpisodeDetail | null = null;
-        if ("episodeId" in pendingAction && pendingAction.episodeId) {
+        if (targetDetailId) {
           try {
-            serverEpisode = await fetchEpisodeDetail(pendingAction.episodeId, undefined, {
+            serverEpisode = await fetchEpisodeDetail(targetDetailId, undefined, {
               includePreview: false,
             });
           } catch {
             serverEpisode = null;
           }
         }
-        setConflictDialogState({ action: pendingAction, serverEpisode });
+        setConflictDialogState({ action: pendingAction, serverEpisode, reason });
         return;
       }
       setErrorMessage(err instanceof Error ? err.message : fallbackMessage);
     },
     [
-      formatLockedError,
       messages.studio.collaboration.conflictAutoSyncedNotice,
       refreshAfterConflict,
-      refreshPresence,
       selectedDatasetId,
       setErrorMessage,
       showConflictModal,
@@ -168,7 +163,7 @@ export function useConflictResolution({
       return;
     }
     const { action, serverEpisode } = conflictDialogState;
-    if (!("episodeId" in action) || !serverEpisode) {
+    if (!("episodeId" in action) || !serverEpisode || serverEpisode.version === undefined) {
       return;
     }
     const latestVersion = serverEpisode.version;
@@ -239,17 +234,14 @@ export function useConflictResolution({
       setRemoteUpdatedNotice(false);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
+        const nextReason = parseConflictReason(err);
         let fresh: EpisodeDetail | null = null;
         try {
           fresh = await fetchEpisodeDetail(action.episodeId, undefined, { includePreview: false });
         } catch {
           fresh = null;
         }
-        setConflictDialogState({ action, serverEpisode: fresh });
-      } else if (err instanceof ApiError && err.status === 423) {
-        setConflictDialogState(null);
-        void refreshPresence();
-        setErrorMessage(formatLockedError(err));
+        setConflictDialogState({ action, serverEpisode: fresh, reason: nextReason });
       } else {
         setConflictDialogState(null);
         setErrorMessage(err instanceof Error ? err.message : "Failed to overwrite edit");
@@ -262,9 +254,7 @@ export function useConflictResolution({
     applyInPlaceEditResult,
     applyStructuralEditResult,
     conflictDialogState,
-    formatLockedError,
     playbackStore,
-    refreshPresence,
     setErrorMessage,
     setRemoteUpdatedNotice,
   ]);
@@ -283,6 +273,7 @@ export function useConflictResolution({
       const nextHistory = await skipHistoryConflict(action.datasetId, action.kind);
       setHistoryState(nextHistory);
       await refreshAfterConflict(action.datasetId, []);
+      setDraftSyncRevision((prev) => prev + 1);
       setConflictDialogState(null);
     } catch (err) {
       setConflictDialogState(null);
@@ -290,7 +281,7 @@ export function useConflictResolution({
     } finally {
       setIsResolvingConflict(false);
     }
-  }, [conflictDialogState, refreshAfterConflict, setErrorMessage, setHistoryState]);
+  }, [conflictDialogState, refreshAfterConflict, setDraftSyncRevision, setErrorMessage, setHistoryState]);
 
   return {
     conflictDialogState,

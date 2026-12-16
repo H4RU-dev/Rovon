@@ -27,7 +27,6 @@ interface HeaderBarProps {
   canImport: boolean;
   selectedEpisodeIndex: number | null;
   selectedEpisodeDeleted: boolean;
-  errorMessage: string;
   isScanning: boolean;
   isMutating: boolean;
   history: EditHistoryState | null;
@@ -41,7 +40,7 @@ interface HeaderBarProps {
   showConflictModal?: boolean;
   collaborators?: PresenceParticipant[];
   selfScopedActorId?: string | null;
-  episodeAutoLock?: boolean;
+  sseConnectionState?: "connected" | "reconnecting";
   authSession: AuthSession;
   isLoggingOut?: boolean;
   logoutError?: string;
@@ -68,7 +67,6 @@ function HeaderBarInner({
   canImport,
   selectedEpisodeIndex,
   selectedEpisodeDeleted,
-  errorMessage,
   isScanning,
   isMutating,
   history,
@@ -82,7 +80,7 @@ function HeaderBarInner({
   showConflictModal = true,
   collaborators = [],
   selfScopedActorId = null,
-  episodeAutoLock = false,
+  sseConnectionState = "connected",
   authSession,
   isLoggingOut = false,
   logoutError = "",
@@ -203,13 +201,11 @@ function HeaderBarInner({
         )}
       </div>
 
-      {/* Right: Error notice, Undo/Redo, Rescan, Help, Quick Settings, Account, Panel toggles */}
-      {errorMessage && (
-        <span
-          title={errorMessage}
-          className="ml-auto hidden max-w-xs min-w-0 truncate rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs text-rose-700 md:inline-block dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300"
-        >
-          {errorMessage}
+      {/* Right: Connection indicator, Undo/Redo, Rescan, Help, Quick Settings, Account, Panel toggles */}
+      {sseConnectionState === "reconnecting" && (
+        <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-200">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          <span>{messages.studio.collaboration.sseReconnectingLabel}</span>
         </span>
       )}
 
@@ -287,7 +283,6 @@ function HeaderBarInner({
               participants={collaborators}
               selfUserId={authSession.user.id}
               selfScopedActorId={selfScopedActorId}
-              episodeAutoLock={episodeAutoLock}
               showViewers={showPresenceViewers}
               onToggleShowViewers={(checked) => onToggleShowPresenceViewers?.(checked)}
               onSelectEpisode={onJumpToEpisode}

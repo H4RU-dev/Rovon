@@ -428,13 +428,13 @@ async def verify_sse_dataset_access_short_lived(
     user_id: uuid.UUID,
     session_id: uuid.UUID,
     dataset_id: str,
-) -> bool:
-    """Re-verify both active user session and team ``can_view`` access for an open SSE stream."""
+) -> tuple[bool, bool]:
+    """Re-verify active session and team permissions for an open SSE stream: ``(can_view, can_edit)``."""
 
-    def _verify(db: Session) -> bool:
+    def _verify(db: Session) -> tuple[bool, bool]:
         session_row = db.get(UserSession, session_id)
         if session_row is None or session_row.user_id != user_id:
-            return False
+            return (False, False)
         now = datetime.now(UTC)
         expires_at = (
             session_row.expires_at.replace(tzinfo=UTC)
@@ -442,13 +442,13 @@ async def verify_sse_dataset_access_short_lived(
             else session_row.expires_at.astimezone(UTC)
         )
         if session_row.revoked_at is not None or expires_at <= now:
-            return False
+            return (False, False)
 
         fresh_user = db.get(User, user_id)
         if fresh_user is None or not fresh_user.is_active:
-            return False
+            return (False, False)
         if (session_row.auth_mode == "dev" or fresh_user.is_dev_account) and not is_dev_auth_mode_enabled():
-            return False
+            return (False, False)
 
         row = db.execute(
             select(TeamMember)
@@ -457,9 +457,9 @@ async def verify_sse_dataset_access_short_lived(
             .where(Dataset.id == dataset_id, TeamMember.user_id == user_id)
         ).first()
         if row is None:
-            return False
+            return (False, False)
         member = row[0]
         perms = resolve_member_permissions(member.role, member.permissions_json)
-        return bool(perms.can_view)
+        return (bool(perms.can_view), bool(perms.can_edit))
 
     return await run_with_short_lived_db(app, _verify)

@@ -21,7 +21,6 @@ import {
   transferTeamOwnership,
   updateTeam,
   updateTeamMember,
-  updateTeamSettings,
 } from "@/lib/api";
 import { formatMessage, useLocale } from "@/lib/i18n";
 import type {
@@ -267,12 +266,6 @@ export default function TeamDetailPage() {
               onRenameTeam={async (newName) => {
                 await runMutation(async () => {
                   await updateTeam(team.id, newName);
-                  await Promise.all([loadTeamData(), refreshTeams(team.id)]);
-                });
-              }}
-              onUpdateAutoLock={async (enabled) => {
-                await runMutation(async () => {
-                  await updateTeamSettings(team.id, { episode_auto_lock: enabled });
                   await Promise.all([loadTeamData(), refreshTeams(team.id)]);
                 });
               }}

@@ -38,6 +38,7 @@ def emit_dataset_event_in_tx(
     action_label: str,
     affected_episode_ids: Sequence[str],
     requires_window_sync: bool,
+    changed_fields: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Emit a transactional PostgreSQL ``NOTIFY`` event delivered only after commit."""
     payload: dict[str, Any] = {
@@ -48,6 +49,7 @@ def emit_dataset_event_in_tx(
         "action_label": action_label,
         "affected_episode_ids": list(affected_episode_ids),
         "requires_window_sync": bool(requires_window_sync),
+        "changed_fields": list(changed_fields),
         "timestamp": datetime.now(UTC).isoformat(),
     }
     serialized = json.dumps(payload, separators=(",", ":"))
@@ -75,26 +77,6 @@ def emit_presence_event_in_tx(
         "actor_id": actor_id,
         "episode_id": episode_id,
         "reason": reason,
-        "timestamp": datetime.now(UTC).isoformat(),
-    }
-    serialized = json.dumps(payload, separators=(",", ":"))
-    db.execute(select(func.pg_notify(DATASET_EVENTS_CHANNEL, serialized)))
-    return payload
-
-
-def emit_team_settings_event_in_tx(
-    db: Session,
-    *,
-    dataset_id: str,
-    team_id: uuid.UUID,
-    episode_auto_lock: bool,
-) -> dict[str, Any]:
-    """Emit a transactional PostgreSQL ``NOTIFY`` event when team lock settings change."""
-    payload: dict[str, Any] = {
-        "type": "team_settings_changed",
-        "dataset_id": dataset_id,
-        "team_id": str(team_id),
-        "episode_auto_lock": bool(episode_auto_lock),
         "timestamp": datetime.now(UTC).isoformat(),
     }
     serialized = json.dumps(payload, separators=(",", ":"))
@@ -137,6 +119,7 @@ class _SubscriberMeta:
     user_id: str | None = None
     team_id: str | None = None
     session_id: str | None = None
+    actor_id: str | None = None
 
 
 class DatasetEventHub:
@@ -162,6 +145,7 @@ class DatasetEventHub:
         user_id: str | None = None,
         team_id: str | None = None,
         session_id: str | None = None,
+        actor_id: str | None = None,
     ) -> tuple[asyncio.AbstractEventLoop, asyncio.Queue[dict[str, Any]]]:
         """Register an asyncio subscriber queue for ``dataset_id``."""
         loop = asyncio.get_running_loop()
@@ -174,8 +158,18 @@ class DatasetEventHub:
                 user_id=user_id,
                 team_id=team_id,
                 session_id=session_id,
+                actor_id=actor_id,
             )
         return entry
+
+    def has_actor(self, dataset_id: str, actor_id: str) -> bool:
+        """Return True when another SSE connection for ``actor_id`` is still registered on ``dataset_id``."""
+        with self._lock:
+            for entry in self._subscribers.get(dataset_id, ()):
+                meta = self._subscriber_meta.get(entry)
+                if meta is not None and meta.actor_id == actor_id:
+                    return True
+        return False
 
     def unregister(
         self,

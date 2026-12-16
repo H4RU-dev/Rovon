@@ -19,6 +19,7 @@ from .editor_common import (
     EditConflictError,
     EditNotFoundError,
     EditValidationError,
+    _normalize_clips,
     _normalize_serialized_row,
     _resolve_editor_user_id,
     _serialize_curated_row,
@@ -27,7 +28,6 @@ from .editor_common import (
     parse_curated_id,
 )
 from .models import EditHistoryState, EditMutationResult
-from .presence import assert_episodes_not_locked_by_other
 from .realtime import emit_dataset_event_in_tx
 
 
@@ -153,17 +153,30 @@ def _record_operation(
     return _build_actor_history_state(db, dataset_id, actor)
 
 
+_SINGLE_FIELD_OP_SCOPE: dict[str, str] = {
+    "edit_task": "task",
+    "trim": "clips",
+    "reset_trim": "clips",
+    "reorder_clips": "clips",
+}
+
+
 def _apply_row_diff(
     db: Session,
     dataset_id: str,
     expected_rows: Sequence[dict[str, Any]],
     target_rows: Sequence[dict[str, Any]],
     action_verb: str,
+    op_type: str = "",
     editor_user_id: uuid.UUID | None = None,
-) -> list[str]:
+) -> tuple[list[str], bool, list[str], dict[str, int], list[str]]:
     """Verify preconditions on affected rows and apply an O(1) differential Undo/Redo transition."""
     expected_by_id: dict[uuid.UUID, dict[str, Any]] = {
         uuid.UUID(str(row["id"])): _normalize_serialized_row(row) for row in expected_rows
+    }
+    expected_struct_ver_by_id: dict[uuid.UUID, int] = {
+        uuid.UUID(str(row["id"])): int(row.get("structure_updated_version", 0))
+        for row in expected_rows
     }
     target_by_id: dict[uuid.UUID, dict[str, Any]] = {
         uuid.UUID(str(row["id"])): _normalize_serialized_row(row) for row in target_rows
@@ -183,11 +196,94 @@ def _apply_row_diff(
     )
     current_by_id = {row.id: row for row in locked_rows}
 
+    single_field = _SINGLE_FIELD_OP_SCOPE.get(op_type)
+    now_dt = datetime.now(UTC)
+
+    if single_field and len(expected_by_id) == 1 and len(target_by_id) == 1:
+        ep_id = next(iter(expected_by_id.keys()))
+        expected = expected_by_id[ep_id]
+        target = target_by_id.get(ep_id)
+        current = current_by_id.get(ep_id)
+        if current is None or target is None:
+            raise EditConflictError(
+                f"Cannot {action_verb}: episode was removed by another edit.",
+                reason="deleted",
+            )
+        if bool(current.is_deleted) != bool(expected["is_deleted"]):
+            raise EditConflictError(
+                f"Cannot {action_verb}: episode was deleted or restored by another edit.",
+                reason="deleted",
+            )
+        if str(current.sort_key) != str(expected["sort_key"]):
+            raise EditConflictError(
+                f"Cannot {action_verb}: episode order changed due to another edit.",
+                reason="structure_changed",
+            )
+
+        current_serialized = _normalize_serialized_row(_serialize_curated_row(current))
+        expected_struct_ver = expected_struct_ver_by_id.get(ep_id, 0)
+        if current_serialized == expected:
+            auto_merged = False
+        elif int(current.structure_updated_version) > expected_struct_ver:
+            raise EditConflictError(
+                f"Cannot {action_verb}: episode structure was modified by another edit.",
+                reason="structure_changed",
+            )
+        elif single_field == "task":
+            if str(current_serialized["task_text"]) != str(expected["task_text"]):
+                raise EditConflictError(
+                    f"Cannot {action_verb}: task text was modified by another edit.",
+                    reason="history_conflict",
+                )
+            auto_merged = True
+        else:
+            if _normalize_clips(current_serialized["clips"]) != _normalize_clips(expected["clips"]):
+                raise EditConflictError(
+                    f"Cannot {action_verb}: episode clips were modified by another edit.",
+                    reason="history_conflict",
+                )
+            auto_merged = True
+
+        if single_field == "task":
+            current.task_text = str(target["task_text"])
+            current.version = int(current.version) + 1
+            current.task_updated_version = int(current.version)
+            changed_fields = ["task"]
+        else:
+            clips_copy = deepcopy(target["clips"])
+            current.clips = clips_copy
+            current.frame_count = compute_total_frames(clips_copy)
+            current.version = int(current.version) + 1
+            current.clips_updated_version = int(current.version)
+            changed_fields = ["clips"]
+
+        current.updated_by = editor_user_id
+        current.updated_at = now_dt
+        db.flush()
+        return (
+            [str(current.id)],
+            auto_merged,
+            changed_fields if auto_merged else [],
+            {str(current.id): int(current.version)},
+            changed_fields,
+        )
+
     for ep_id, expected in expected_by_id.items():
         current = current_by_id.get(ep_id)
-        if current is None or _serialize_curated_row(current) != expected:
+        if current is None:
             raise EditConflictError(
-                f"Cannot {action_verb}: an affected episode was modified or removed by another edit."
+                f"Cannot {action_verb}: an affected episode was removed by another edit.",
+                reason="structure_changed",
+            )
+        if _normalize_serialized_row(_serialize_curated_row(current)) != expected:
+            reason = (
+                "deleted"
+                if bool(current.is_deleted) != bool(expected["is_deleted"])
+                else "history_conflict"
+            )
+            raise EditConflictError(
+                f"Cannot {action_verb}: an affected episode was modified or removed by another edit.",
+                reason=reason,
             )
 
     delete_ids = set(expected_by_id.keys()) - set(target_by_id.keys())
@@ -197,7 +293,8 @@ def _apply_row_diff(
     for ep_id in insert_ids:
         if ep_id in current_by_id:
             raise EditConflictError(
-                f"Cannot {action_verb}: episode '{ep_id}' already exists due to another edit."
+                f"Cannot {action_verb}: episode '{ep_id}' already exists due to another edit.",
+                reason="structure_changed",
             )
         target_sort_key = target_by_id[ep_id]["sort_key"]
         colliding_id = db.scalar(
@@ -210,10 +307,9 @@ def _apply_row_diff(
         )
         if colliding_id is not None and colliding_id not in delete_ids:
             raise EditConflictError(
-                f"Cannot {action_verb}: target order slot was claimed by another edit."
+                f"Cannot {action_verb}: target order slot was claimed by another edit.",
+                reason="structure_changed",
             )
-
-    now_dt = datetime.now(UTC)
 
     # Delete first and flush so any freed sort_key is available before inserting or updating rows.
     if delete_ids:
@@ -225,6 +321,10 @@ def _apply_row_diff(
         )
         db.flush()
 
+    updated_versions: dict[str, int] = {}
+    is_deleted_op = op_type in ("delete", "restore", "bulk_delete")
+    is_structure_op = op_type in ("split", "merge", "unmerge")
+
     for ep_id in update_ids:
         current = current_by_id[ep_id]
         target = target_by_id[ep_id]
@@ -234,30 +334,42 @@ def _apply_row_diff(
         current.clips = clips_copy
         current.frame_count = compute_total_frames(clips_copy)
         current.version = int(current.version) + 1
+        if is_deleted_op:
+            current.deleted_updated_version = int(current.version)
+        if is_structure_op:
+            current.structure_updated_version = int(current.version)
         current.is_deleted = bool(target["is_deleted"])
         current.updated_by = editor_user_id
         current.updated_at = now_dt
+        updated_versions[str(current.id)] = int(current.version)
 
     for ep_id in insert_ids:
         target = target_by_id[ep_id]
         clips_copy = deepcopy(target["clips"])
-        db.add(
-            CuratedEpisode(
-                id=ep_id,
-                dataset_id=dataset_id,
-                sort_key=target["sort_key"],
-                version=1,
-                frame_count=compute_total_frames(clips_copy),
-                task_text=target["task_text"],
-                clips=clips_copy,
-                is_deleted=bool(target["is_deleted"]),
-                updated_by=editor_user_id,
-                updated_at=now_dt,
-            )
+        new_ep = CuratedEpisode(
+            id=ep_id,
+            dataset_id=dataset_id,
+            sort_key=target["sort_key"],
+            version=1,
+            frame_count=compute_total_frames(clips_copy),
+            task_text=target["task_text"],
+            clips=clips_copy,
+            is_deleted=bool(target["is_deleted"]),
+            updated_by=editor_user_id,
+            updated_at=now_dt,
         )
+        db.add(new_ep)
+        updated_versions[str(ep_id)] = 1
 
     db.flush()
-    return [str(row["id"]) for row in target_rows]
+    changed_fields = ["deleted"] if is_deleted_op else (["structure"] if is_structure_op else [])
+    return (
+        [str(row["id"]) for row in target_rows],
+        False,
+        [],
+        updated_versions,
+        changed_fields,
+    )
 
 
 def _step_history(
@@ -291,21 +403,13 @@ def _step_history(
             )
             if op is None:
                 raise EditValidationError("Nothing to undo.")
-            lock_targets = [
-                str(row["id"]) for row in (*list(op.before_rows), *list(op.after_rows)) if row.get("id")
-            ]
-            assert_episodes_not_locked_by_other(
-                db,
-                dataset_id=dataset_id,
-                episode_ids=lock_targets,
-                actor_id=actor,
-            )
-            restored_ids = _apply_row_diff(
+            restored_ids, auto_merged, merged_fields, updated_versions, changed_fields = _apply_row_diff(
                 db,
                 dataset_id,
                 expected_rows=list(op.after_rows),
                 target_rows=list(op.before_rows),
                 action_verb="undo",
+                op_type=op.op_type,
                 editor_user_id=resolved_editor_id,
             )
             op.status = OP_STATUS_UNDONE
@@ -324,27 +428,20 @@ def _step_history(
             )
             if op is None:
                 raise EditValidationError("Nothing to redo.")
-            lock_targets = [
-                str(row["id"]) for row in (*list(op.before_rows), *list(op.after_rows)) if row.get("id")
-            ]
-            assert_episodes_not_locked_by_other(
-                db,
-                dataset_id=dataset_id,
-                episode_ids=lock_targets,
-                actor_id=actor,
-            )
-            restored_ids = _apply_row_diff(
+            restored_ids, auto_merged, merged_fields, updated_versions, changed_fields = _apply_row_diff(
                 db,
                 dataset_id,
                 expected_rows=list(op.before_rows),
                 target_rows=list(op.after_rows),
                 action_verb="redo",
+                op_type=op.op_type,
                 editor_user_id=resolved_editor_id,
             )
             op.status = OP_STATUS_APPLIED
             verb = "Redo"
 
         db.flush()
+        requires_window_sync = op.op_type in ("split", "merge", "unmerge")
         emit_dataset_event_in_tx(
             db,
             dataset_id=dataset_id,
@@ -352,7 +449,8 @@ def _step_history(
             op_type="undo" if direction < 0 else "redo",
             action_label=f"{verb}: {op.action_label}",
             affected_episode_ids=list(op.affected_episode_ids),
-            requires_window_sync=True,
+            requires_window_sync=requires_window_sync,
+            changed_fields=changed_fields,
         )
 
         selected_id: str | None = None
@@ -390,6 +488,9 @@ def _step_history(
             affected_episode_ids=restored_ids,
             selected_episode_id=selected_id,
             history=history,
+            auto_merged=auto_merged,
+            merged_fields=merged_fields,
+            updated_versions=updated_versions,
         )
 
 

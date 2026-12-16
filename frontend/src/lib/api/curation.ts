@@ -7,12 +7,9 @@ import { jsonRequestInit, requestJson } from "./client";
 
 export async function deleteEpisode(
   episodeId: string,
-  expectedVersion?: number,
+  expectedVersion: number,
 ): Promise<EpisodeStatusResult> {
-  const query =
-    expectedVersion !== undefined
-      ? `?expected_version=${encodeURIComponent(String(expectedVersion))}`
-      : "";
+  const query = `?expected_version=${encodeURIComponent(String(expectedVersion))}`;
   return requestJson<EpisodeStatusResult>(
     `/api/episodes/${encodeURIComponent(episodeId)}${query}`,
     { method: "DELETE" },
@@ -21,12 +18,9 @@ export async function deleteEpisode(
 
 export async function restoreEpisode(
   episodeId: string,
-  expectedVersion?: number,
+  expectedVersion: number,
 ): Promise<EpisodeStatusResult> {
-  const query =
-    expectedVersion !== undefined
-      ? `?expected_version=${encodeURIComponent(String(expectedVersion))}`
-      : "";
+  const query = `?expected_version=${encodeURIComponent(String(expectedVersion))}`;
   return requestJson<EpisodeStatusResult>(
     `/api/episodes/${encodeURIComponent(episodeId)}/restore${query}`,
     { method: "POST" },
@@ -37,7 +31,7 @@ export async function trimEpisode(
   episodeId: string,
   startFrame: number,
   endFrame: number,
-  expectedVersion?: number,
+  expectedVersion: number,
 ): Promise<EditMutationResult> {
   return requestJson<EditMutationResult>(
     `/api/episodes/${encodeURIComponent(episodeId)}/trim`,
@@ -51,12 +45,9 @@ export async function trimEpisode(
 
 export async function resetEpisodeTrim(
   episodeId: string,
-  expectedVersion?: number,
+  expectedVersion: number,
 ): Promise<EditMutationResult> {
-  const query =
-    expectedVersion !== undefined
-      ? `?expected_version=${encodeURIComponent(String(expectedVersion))}`
-      : "";
+  const query = `?expected_version=${encodeURIComponent(String(expectedVersion))}`;
   return requestJson<EditMutationResult>(
     `/api/episodes/${encodeURIComponent(episodeId)}/trim/reset${query}`,
     { method: "POST" },
@@ -66,7 +57,7 @@ export async function resetEpisodeTrim(
 export async function updateEpisodeTask(
   episodeId: string,
   taskText: string,
-  expectedVersion?: number,
+  expectedVersion: number,
 ): Promise<EditMutationResult> {
   return requestJson<EditMutationResult>(
     `/api/episodes/${encodeURIComponent(episodeId)}/task`,
@@ -77,7 +68,7 @@ export async function updateEpisodeTask(
 export async function splitEpisode(
   episodeId: string,
   splitAtFrame: number,
-  expectedVersion?: number,
+  expectedVersion: number,
 ): Promise<EditMutationResult> {
   return requestJson<EditMutationResult>(
     `/api/episodes/${encodeURIComponent(episodeId)}/split`,
@@ -88,7 +79,7 @@ export async function splitEpisode(
 export async function mergeEpisodes(
   datasetId: string,
   episodeIds: string[],
-  expectedVersions?: Record<string, number>,
+  expectedVersions: Record<string, number>,
 ): Promise<EditMutationResult> {
   return requestJson<EditMutationResult>(
     `/api/datasets/${encodeURIComponent(datasetId)}/episodes/merge`,
@@ -99,7 +90,7 @@ export async function mergeEpisodes(
 export async function bulkDeleteEpisodes(
   datasetId: string,
   episodeIds: string[],
-  expectedVersions?: Record<string, number>,
+  expectedVersions: Record<string, number>,
 ): Promise<EditMutationResult> {
   return requestJson<EditMutationResult>(
     `/api/datasets/${encodeURIComponent(datasetId)}/episodes/bulk-delete`,
@@ -110,7 +101,7 @@ export async function bulkDeleteEpisodes(
 export async function reorderEpisodeClips(
   episodeId: string,
   clipIndices: number[],
-  expectedVersion?: number,
+  expectedVersion: number,
 ): Promise<EditMutationResult> {
   return requestJson<EditMutationResult>(
     `/api/episodes/${encodeURIComponent(episodeId)}/clips/reorder`,
@@ -121,7 +112,7 @@ export async function reorderEpisodeClips(
 export async function unmergeClip(
   episodeId: string,
   clipIndex: number,
-  expectedVersion?: number,
+  expectedVersion: number,
 ): Promise<EditMutationResult> {
   return requestJson<EditMutationResult>(
     `/api/episodes/${encodeURIComponent(episodeId)}/clips/unmerge`,

@@ -128,11 +128,9 @@ export function DatasetTableRow({
               <span
                 key={participant.actor_id}
                 className={`inline-flex rounded-full ring-2 ${
-                  participant.has_lock
-                    ? "ring-amber-500 dark:ring-amber-400"
-                    : participant.mode === "editing"
-                      ? "ring-blue-600 dark:ring-blue-400"
-                      : "ring-white dark:ring-neutral-950"
+                  participant.mode === "editing"
+                    ? "ring-blue-600 dark:ring-blue-400"
+                    : "ring-white dark:ring-neutral-950"
                 }`}
               >
                 <UserAvatar

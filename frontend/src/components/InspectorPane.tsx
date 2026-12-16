@@ -18,20 +18,10 @@ interface InspectorPaneProps {
   isLoading: boolean;
   isMutating: boolean;
   canEdit?: boolean;
-  hasBaseEditPermission?: boolean;
-  lockedByOther?: PresenceParticipant | null;
   otherEditorsOnEpisode?: PresenceParticipant[];
-  isIdleReleased?: boolean;
-  idleWarningSecondsLeft?: number | null;
-  takenOverByOwnOtherTab?: boolean;
-  canForceRelease?: boolean;
-  episodeAutoLock?: boolean;
-  remoteUpdatedNotice?: boolean;
   draftSyncRevision?: number;
-  onContinueEditing?: () => void;
-  onResumeEditing?: () => void;
-  onForceReleaseLock?: (episodeId: string) => void;
-  onApplyRemoteUpdate?: () => void;
+  partialSyncRevision?: number;
+  onDirtyStateChange?: (state: { isDirty: boolean; isTaskDirty: boolean; isTrimDirty: boolean }) => void;
   onRestoreEpisode: (episodeId: string) => void;
   onTrimEpisode: (episodeId: string, startFrame: number, endFrame: number) => void;
   onResetTrim: (episodeId: string) => void;
@@ -50,20 +40,10 @@ function InspectorPaneInner({
   isLoading,
   isMutating,
   canEdit = true,
-  hasBaseEditPermission = true,
-  lockedByOther = null,
   otherEditorsOnEpisode = [],
-  isIdleReleased = false,
-  idleWarningSecondsLeft = null,
-  takenOverByOwnOtherTab = false,
-  canForceRelease = false,
-  episodeAutoLock = false,
-  remoteUpdatedNotice = false,
   draftSyncRevision = 0,
-  onContinueEditing,
-  onResumeEditing,
-  onForceReleaseLock,
-  onApplyRemoteUpdate,
+  partialSyncRevision = 0,
+  onDirtyStateChange,
   onRestoreEpisode,
   onTrimEpisode,
   onResetTrim,
@@ -76,7 +56,6 @@ function InspectorPaneInner({
 }: InspectorPaneProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>("overview");
   const clipsSignature = episode ? getClipsSignature(episode.clips) : "";
-  const liveEpisodeIndex = selectedSummary?.episode_index ?? episode?.episode_index ?? 0;
 
   return (
     <aside
@@ -119,21 +98,7 @@ function InspectorPaneInner({
           </div>
         ) : (
           <>
-            <CollaborationBanners
-              episodeId={episode.id}
-              liveEpisodeIndex={liveEpisodeIndex}
-              lockedByOther={lockedByOther}
-              otherEditorsOnEpisode={otherEditorsOnEpisode}
-              isIdleReleased={isIdleReleased}
-              idleWarningSecondsLeft={idleWarningSecondsLeft}
-              takenOverByOwnOtherTab={takenOverByOwnOtherTab}
-              canForceRelease={canForceRelease}
-              hasBaseEditPermission={hasBaseEditPermission}
-              episodeAutoLock={episodeAutoLock}
-              onContinueEditing={onContinueEditing}
-              onResumeEditing={onResumeEditing}
-              onForceReleaseLock={onForceReleaseLock}
-            />
+            <CollaborationBanners otherEditorsOnEpisode={otherEditorsOnEpisode} />
 
             <TabsContent value="overview">
               <OverviewTab
@@ -146,16 +111,16 @@ function InspectorPaneInner({
               />
             </TabsContent>
 
-            <TabsContent value="edit">
+            <TabsContent value="edit" keepMounted>
               <EditTab
                 episode={episode}
                 selectedSummary={selectedSummary}
                 playbackStore={playbackStore}
                 isMutating={isMutating}
                 canEdit={canEdit}
-                remoteUpdatedNotice={remoteUpdatedNotice}
                 draftSyncRevision={draftSyncRevision}
-                onApplyRemoteUpdate={onApplyRemoteUpdate}
+                partialSyncRevision={partialSyncRevision}
+                onDirtyStateChange={onDirtyStateChange}
                 onTrimEpisode={onTrimEpisode}
                 onResetTrim={onResetTrim}
                 onUpdateTask={onUpdateTask}

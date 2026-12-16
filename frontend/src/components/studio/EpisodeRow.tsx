@@ -3,7 +3,7 @@ import { UserAvatar } from "@/components/UserAvatar";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EpisodeDeleteButton } from "@/components/studio/EpisodeDeleteButton";
-import { formatMessage, useLocale } from "@/lib/i18n";
+import { useLocale } from "@/lib/i18n";
 import type { EpisodeSummary, PresenceParticipant } from "@/types/rovon";
 
 export interface EpisodeRowProps {
@@ -13,7 +13,6 @@ export interface EpisodeRowProps {
   isMutating: boolean;
   canEdit: boolean;
   collaborators?: PresenceParticipant[];
-  episodeAutoLock: boolean;
   onSelectEpisode: (episodeId: string) => void;
   onDeleteEpisode: (episodeId: string) => void;
   onToggleMergeId: (episodeId: string) => void;
@@ -30,27 +29,18 @@ function EpisodeRowInner({
   isMutating,
   canEdit,
   collaborators,
-  episodeAutoLock,
   onSelectEpisode,
   onDeleteEpisode,
   onToggleMergeId,
 }: EpisodeRowProps) {
   const { messages } = useLocale();
   const c = messages.studio.collaboration;
-  const lockHolder = episodeAutoLock
-    ? collaborators?.find((participant) => participant.has_lock) ?? null
-    : null;
-  const mergeDisabled = isMutating || lockHolder !== null;
   const visibleCollabs = collaborators ? collaborators.slice(0, 2) : [];
   const extraCollabs = collaborators ? Math.max(0, collaborators.length - visibleCollabs.length) : 0;
   const collabTooltip = collaborators
     ? collaborators
         .map((p) => {
-          const stateText = p.has_lock
-            ? c.statusLocked
-            : p.mode === "editing"
-              ? c.statusEditing
-              : c.statusViewing;
+          const stateText = p.mode === "editing" ? c.statusEditing : c.statusViewing;
           return `${p.display_name} (@${p.username}) - ${stateText}`;
         })
         .join("\n")
@@ -72,19 +62,12 @@ function EpisodeRowInner({
           className="flex shrink-0 items-center pl-1.5"
         >
           <label
-            title={
-              lockHolder
-                ? formatMessage(c.mergeLockedTooltip, {
-                    name: lockHolder.display_name,
-                    username: lockHolder.username,
-                  })
-                : "Select for merge"
-            }
+            title="Select for merge"
             className="flex cursor-pointer select-none items-center justify-center rounded p-1.5 hover:bg-neutral-200/50 dark:hover:bg-neutral-700/50"
           >
             <Checkbox
               checked={isCheckedForMerge}
-              disabled={mergeDisabled}
+              disabled={isMutating}
               aria-label={`Select episode ${episode.episode_index} for merge`}
               onCheckedChange={() => onToggleMergeId(episode.id)}
               className="border-neutral-400/80 group-hover:border-neutral-500 dark:border-neutral-500 dark:group-hover:border-neutral-400"
@@ -147,11 +130,9 @@ function EpisodeRowInner({
                   <span
                     key={participant.actor_id}
                     className={`inline-flex rounded-full ring-1 ${
-                      participant.has_lock
-                        ? "ring-amber-500 dark:ring-amber-400"
-                        : participant.mode === "editing"
-                          ? "ring-[#0a4c95] dark:ring-blue-400"
-                          : "ring-neutral-300 dark:ring-neutral-600"
+                      participant.mode === "editing"
+                        ? "ring-[#0a4c95] dark:ring-blue-400"
+                        : "ring-neutral-300 dark:ring-neutral-600"
                     }`}
                   >
                     <UserAvatar
@@ -194,7 +175,7 @@ function EpisodeRowInner({
         </span>
       </button>
       <div className="flex h-full w-9 shrink-0 items-center justify-center">
-        {canEdit && !episode.is_deleted && !lockHolder && (
+        {canEdit && !episode.is_deleted && (
           <span className="invisible opacity-0 transition-opacity duration-150 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
             <EpisodeDeleteButton
               episodeIndex={episode.episode_index}
