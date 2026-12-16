@@ -47,11 +47,12 @@ export interface CameraVideoTileProps {
   pipCorner?: PipCorner;
   playbackStore: PlaybackStore;
   spritePreviewStore?: SpritePreviewStore;
-  onHeaderDragStart?: (cameraKey: string, event: ReactPointerEvent<HTMLDivElement>) => void;
+  onDragStart?: (cameraKey: string, event: ReactPointerEvent<HTMLDivElement>) => void;
   onToggleFocus?: (cameraKey: string) => void;
   onToggleSolo?: (cameraKey: string) => void;
   onSwapPipWithMain?: (cameraKey: string) => void;
   onHidePip?: (cameraKey: string) => void;
+  onPipActivate?: (cameraKey: string) => void;
   onPipDragStart?: (cameraKey: string, event: ReactPointerEvent<HTMLDivElement>) => void;
   onPipResizeStart?: (
     cameraKey: string,
@@ -105,11 +106,12 @@ function CameraVideoTileInner({
   pipCorner,
   playbackStore,
   spritePreviewStore,
-  onHeaderDragStart,
+  onDragStart,
   onToggleFocus,
   onToggleSolo,
   onSwapPipWithMain,
   onHidePip,
+  onPipActivate,
   onPipDragStart,
   onPipResizeStart,
   onAspectDetected,
@@ -315,11 +317,26 @@ function CameraVideoTileInner({
     notifyReady();
   };
 
+  const canDragSplitTile = canManageLayout && role === "split";
+
   return (
     <div
       data-camera-key={cameraInfo.key}
       data-camera-role={role}
+      onPointerDownCapture={
+        isPip ? () => onPipActivate?.(cameraInfo.key) : undefined
+      }
+      onPointerDown={
+        canDragSplitTile
+          ? (event) => {
+              if (event.target instanceof Element && event.target.closest("button")) return;
+              onDragStart?.(cameraInfo.key, event);
+            }
+          : undefined
+      }
       className={`group/tile relative flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden ${
+        canDragSplitTile ? "cursor-grab active:cursor-grabbing" : ""
+      } ${
         isPip
           ? "rounded-md border border-neutral-600/80 bg-neutral-900 shadow-lg"
           : "border border-zinc-200 bg-white dark:border-neutral-800 dark:bg-neutral-900"
@@ -328,17 +345,8 @@ function CameraVideoTileInner({
       {!isPip && (
         <div className="flex h-7 shrink-0 select-none items-center justify-between gap-2 border-b border-zinc-200 bg-white px-2.5 dark:border-neutral-800 dark:bg-neutral-900">
           <div
-            onPointerDown={
-              canManageLayout && role === "split"
-                ? (event) => onHeaderDragStart?.(cameraInfo.key, event)
-                : undefined
-            }
             title={cameraInfo.key}
-            className={`flex min-w-0 flex-1 items-center gap-1.5 ${
-              canManageLayout && role === "split"
-                ? "cursor-grab active:cursor-grabbing"
-                : ""
-            }`}
+            className="flex min-w-0 flex-1 items-center gap-1.5"
           >
             <span className="truncate text-xs font-medium text-zinc-700 dark:text-neutral-200">
               {cameraLabel}

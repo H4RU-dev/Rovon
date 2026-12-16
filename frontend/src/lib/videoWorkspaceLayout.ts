@@ -24,6 +24,15 @@ export type SplitTreeNode =
 export interface PipWindowState {
   corner: PipCorner;
   widthPct: number;
+  xPct?: number; // 0..1 within clamped Pip movable bounds
+  yPct?: number; // 0..1 within clamped Pip movable bounds
+}
+
+export interface PipMovableBounds {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
 }
 
 export interface FocusWorkspaceState {
@@ -84,7 +93,8 @@ export const DEFAULT_PIP_WIDTH_PCT = 0.24;
 export const MIN_PIP_WIDTH_PCT = 0.14;
 export const MAX_PIP_WIDTH_PCT = 0.45;
 export const PIP_MAX_HEIGHT_RATIO = 0.45;
-export const PIP_EDGE_MARGIN_PX = 12;
+export const PIP_EDGE_MARGIN_PX = 4;
+export const PIP_MAGNET_THRESHOLD_PX = 2;
 export const SPLIT_DIVIDER_HIT_PX = 6;
 
 const VALID_CORNERS = new Set<string>(PIP_CORNER_ORDER);
@@ -161,6 +171,76 @@ export function clampPipWidthPct(rawPct: number): number {
     return DEFAULT_PIP_WIDTH_PCT;
   }
   return clamp(rawPct, MIN_PIP_WIDTH_PCT, MAX_PIP_WIDTH_PCT);
+}
+
+export function getCornerNormalizedPosition(corner: PipCorner): { xPct: number; yPct: number } {
+  switch (corner) {
+    case "bottom-right":
+      return { xPct: 1, yPct: 1 };
+    case "bottom-left":
+      return { xPct: 0, yPct: 1 };
+    case "top-right":
+      return { xPct: 1, yPct: 0 };
+    case "top-left":
+      return { xPct: 0, yPct: 0 };
+  }
+}
+
+export function resolveCornerFromNormalizedPosition(xPct: number, yPct: number): PipCorner {
+  const isRight = xPct >= 0.5;
+  const isBottom = yPct >= 0.5;
+  if (isBottom) {
+    return isRight ? "bottom-right" : "bottom-left";
+  }
+  return isRight ? "top-right" : "top-left";
+}
+
+export function computePipMovableBounds(params: {
+  containerWidth: number;
+  containerHeight: number;
+  topOffset: number;
+  pipWidth: number;
+  pipHeight: number;
+}): PipMovableBounds {
+  const { containerWidth, containerHeight, topOffset, pipWidth, pipHeight } = params;
+  // Keep PiP movable area strictly below the main camera tile header so top-right controls stay clickable.
+  const pipAreaTop = topOffset + TILE_HEADER_HEIGHT_PX;
+  const minX = PIP_EDGE_MARGIN_PX;
+  const maxX = Math.max(minX, containerWidth - pipWidth - PIP_EDGE_MARGIN_PX);
+  const minY = pipAreaTop + PIP_EDGE_MARGIN_PX;
+  const maxY = Math.max(minY, containerHeight - pipHeight - PIP_EDGE_MARGIN_PX);
+  return { minX, maxX, minY, maxY };
+}
+
+export function snapPipPixelPosition(
+  rawLeft: number,
+  rawTop: number,
+  bounds: PipMovableBounds,
+  disableSnap = false,
+): { left: number; top: number; xPct: number; yPct: number } {
+  let left = clamp(rawLeft, bounds.minX, bounds.maxX);
+  let top = clamp(rawTop, bounds.minY, bounds.maxY);
+
+  if (!disableSnap) {
+    if (left - bounds.minX <= PIP_MAGNET_THRESHOLD_PX) {
+      left = bounds.minX;
+    } else if (bounds.maxX - left <= PIP_MAGNET_THRESHOLD_PX) {
+      left = bounds.maxX;
+    }
+
+    if (top - bounds.minY <= PIP_MAGNET_THRESHOLD_PX) {
+      top = bounds.minY;
+    } else if (bounds.maxY - top <= PIP_MAGNET_THRESHOLD_PX) {
+      top = bounds.maxY;
+    }
+  }
+
+  const spanX = bounds.maxX - bounds.minX;
+  const spanY = bounds.maxY - bounds.minY;
+  const xPct = spanX > 0 ? clamp((left - bounds.minX) / spanX, 0, 1) : 1;
+  const yPct = spanY > 0 ? clamp((top - bounds.minY) / spanY, 0, 1) : 1;
+
+  return { left, top, xPct, yPct };
 }
 
 function computeFittedVideoArea(
@@ -349,6 +429,28 @@ export function collectSplitLeafKeys(node: SplitTreeNode): string[] {
   return [...collectSplitLeafKeys(node.first), ...collectSplitLeafKeys(node.second)];
 }
 
+export function getLeafParentSplitDirection(
+  root: SplitTreeNode,
+  cameraKey: string,
+): SplitDirection | null {
+  const findDirection = (
+    node: SplitTreeNode,
+    parentDirection: SplitDirection | null,
+  ): SplitDirection | null => {
+    if (node.type === "leaf") {
+      return node.cameraKey === cameraKey ? parentDirection : null;
+    }
+
+    const firstDirection = findDirection(node.first, node.direction);
+    if (firstDirection !== null) {
+      return firstDirection;
+    }
+    return findDirection(node.second, node.direction);
+  };
+
+  return findDirection(root, null);
+}
+
 function swapLeafKeys(
   node: SplitTreeNode,
   keyA: string,
@@ -527,13 +629,19 @@ export function movePipToCorner(
 
   if (occupantEntry) {
     const [occupantKey, occupantState] = occupantEntry;
+    const { xPct: _ox, yPct: _oy, ...restOccupant } = occupantState;
+    void _ox;
+    void _oy;
     nextPips[occupantKey] = {
-      ...occupantState,
+      ...restOccupant,
       corner: movingPip.corner,
     };
   }
+  const { xPct: _mx, yPct: _my, ...restMoving } = movingPip;
+  void _mx;
+  void _my;
   nextPips[cameraKey] = {
-    ...movingPip,
+    ...restMoving,
     corner: targetCorner,
   };
 
@@ -542,6 +650,46 @@ export function movePipToCorner(
     focus: {
       ...layout.focus,
       pips: nextPips,
+    },
+  };
+}
+
+export function movePipToPosition(
+  layout: VideoWorkspaceLayout,
+  cameraKey: string,
+  xPct: number,
+  yPct: number,
+): VideoWorkspaceLayout {
+  const existing = layout.focus.pips[cameraKey];
+  if (!existing) {
+    return layout;
+  }
+  const fallback = getCornerNormalizedPosition(existing.corner);
+  const clampedX = Number.isFinite(xPct) ? clamp(xPct, 0, 1) : fallback.xPct;
+  const clampedY = Number.isFinite(yPct) ? clamp(yPct, 0, 1) : fallback.yPct;
+  const corner = resolveCornerFromNormalizedPosition(clampedX, clampedY);
+
+  if (
+    existing.xPct === clampedX &&
+    existing.yPct === clampedY &&
+    existing.corner === corner
+  ) {
+    return layout;
+  }
+
+  return {
+    ...layout,
+    focus: {
+      ...layout.focus,
+      pips: {
+        ...layout.focus.pips,
+        [cameraKey]: {
+          ...existing,
+          corner,
+          xPct: clampedX,
+          yPct: clampedY,
+        },
+      },
     },
   };
 }
@@ -751,10 +899,19 @@ export function validateWorkspaceLayout(
       return null;
     }
     const pip = pipVal as Record<string, unknown>;
+    const hasX = pip.xPct !== undefined;
+    const hasY = pip.yPct !== undefined;
+    if (
+      (hasX && (typeof pip.xPct !== "number" || !Number.isFinite(pip.xPct) || pip.xPct < 0 || pip.xPct > 1)) ||
+      (hasY && (typeof pip.yPct !== "number" || !Number.isFinite(pip.yPct) || pip.yPct < 0 || pip.yPct > 1))
+    ) {
+      return null;
+    }
+    const isLegacyCornerOnly = !hasX && !hasY;
     if (
       typeof pip.corner !== "string" ||
       !VALID_CORNERS.has(pip.corner) ||
-      usedCorners.has(pip.corner) ||
+      (isLegacyCornerOnly && usedCorners.has(pip.corner)) ||
       typeof pip.widthPct !== "number" ||
       !Number.isFinite(pip.widthPct) ||
       pip.widthPct < MIN_PIP_WIDTH_PCT ||
@@ -762,7 +919,9 @@ export function validateWorkspaceLayout(
     ) {
       return null;
     }
-    usedCorners.add(pip.corner);
+    if (isLegacyCornerOnly) {
+      usedCorners.add(pip.corner);
+    }
     seenFocusKeys.add(key);
   }
 
@@ -936,14 +1095,24 @@ export function computeWorkspaceGeometry(params: {
         pipHeight = Math.round(pipWidth / ratio);
       }
 
-      const isRight = pip.corner === "bottom-right" || pip.corner === "top-right";
-      const isBottom = pip.corner === "bottom-right" || pip.corner === "bottom-left";
-      const left = isRight
-        ? Math.max(PIP_EDGE_MARGIN_PX, containerWidth - pipWidth - PIP_EDGE_MARGIN_PX)
-        : PIP_EDGE_MARGIN_PX;
-      const top = isBottom
-        ? Math.max(topOffset + PIP_EDGE_MARGIN_PX, topOffset + availHeight - pipHeight - PIP_EDGE_MARGIN_PX)
-        : topOffset + PIP_EDGE_MARGIN_PX;
+      const bounds = computePipMovableBounds({
+        containerWidth,
+        containerHeight,
+        topOffset,
+        pipWidth,
+        pipHeight,
+      });
+      const fallbackPos = getCornerNormalizedPosition(pip.corner);
+      const xPct =
+        typeof pip.xPct === "number" && Number.isFinite(pip.xPct)
+          ? clamp(pip.xPct, 0, 1)
+          : fallbackPos.xPct;
+      const yPct =
+        typeof pip.yPct === "number" && Number.isFinite(pip.yPct)
+          ? clamp(pip.yPct, 0, 1)
+          : fallbackPos.yPct;
+      const left = Math.round(bounds.minX + xPct * (bounds.maxX - bounds.minX));
+      const top = Math.round(bounds.minY + yPct * (bounds.maxY - bounds.minY));
 
       rects[key] = {
         left,
@@ -1026,4 +1195,67 @@ export function computeWorkspaceGeometry(params: {
   }
 
   return { rects, dividers };
+}
+
+export const MAX_LAYOUT_HISTORY = 30;
+
+export interface WorkspaceLayoutHistory {
+  past: VideoWorkspaceLayout[];
+  future: VideoWorkspaceLayout[];
+}
+
+export function createEmptyLayoutHistory(): WorkspaceLayoutHistory {
+  return { past: [], future: [] };
+}
+
+export function pushLayoutHistory(
+  history: WorkspaceLayoutHistory,
+  previousLayout: VideoWorkspaceLayout,
+  nextLayout: VideoWorkspaceLayout,
+): WorkspaceLayoutHistory {
+  if (previousLayout === nextLayout) {
+    return history;
+  }
+  const nextPast =
+    history.past.length >= MAX_LAYOUT_HISTORY
+      ? [...history.past.slice(history.past.length - MAX_LAYOUT_HISTORY + 1), previousLayout]
+      : [...history.past, previousLayout];
+  return {
+    past: nextPast,
+    future: [],
+  };
+}
+
+export function undoLayoutHistory(
+  history: WorkspaceLayoutHistory,
+  currentLayout: VideoWorkspaceLayout,
+): { layout: VideoWorkspaceLayout; history: WorkspaceLayoutHistory } | null {
+  if (history.past.length === 0) {
+    return null;
+  }
+  const previous = history.past[history.past.length - 1];
+  return {
+    layout: previous,
+    history: {
+      past: history.past.slice(0, -1),
+      future: [currentLayout, ...history.future].slice(0, MAX_LAYOUT_HISTORY),
+    },
+  };
+}
+
+export function redoLayoutHistory(
+  history: WorkspaceLayoutHistory,
+  currentLayout: VideoWorkspaceLayout,
+): { layout: VideoWorkspaceLayout; history: WorkspaceLayoutHistory } | null {
+  if (history.future.length === 0) {
+    return null;
+  }
+  const next = history.future[0];
+  return {
+    layout: next,
+    history: {
+      past: [...history.past, currentLayout].slice(-MAX_LAYOUT_HISTORY),
+      future: history.future.slice(1),
+    },
+  };
 }

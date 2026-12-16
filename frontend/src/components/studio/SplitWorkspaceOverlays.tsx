@@ -4,69 +4,110 @@ import { formatMessage, useLocale } from "@/lib/i18n";
 import type {
   ComputedCameraRect,
   DropZone,
+  SplitDirection,
   SplitDividerRect,
 } from "@/lib/videoWorkspaceLayout";
 import type { CameraInfo } from "@/types/rovon";
 
 export const WORKSPACE_TOP_BAR_HEIGHT_PX = 32;
 
+const DROP_ZONE_EDGE_HEIGHT_RATIO = 0.18;
+const DROP_ZONE_SIDE_WIDTH_RATIO = 0.26;
+const DROP_ZONE_SWAP_HORIZONTAL_CLIP_PATH = `polygon(
+  0 ${DROP_ZONE_EDGE_HEIGHT_RATIO * 100}%,
+  100% ${DROP_ZONE_EDGE_HEIGHT_RATIO * 100}%,
+  100% ${(1 - DROP_ZONE_EDGE_HEIGHT_RATIO) * 100}%,
+  0 ${(1 - DROP_ZONE_EDGE_HEIGHT_RATIO) * 100}%
+)`;
+const DROP_ZONE_SWAP_VERTICAL_CLIP_PATH = `polygon(
+  ${DROP_ZONE_SIDE_WIDTH_RATIO * 100}% 0,
+  ${(1 - DROP_ZONE_SIDE_WIDTH_RATIO) * 100}% 0,
+  ${(1 - DROP_ZONE_SIDE_WIDTH_RATIO) * 100}% 100%,
+  ${DROP_ZONE_SIDE_WIDTH_RATIO * 100}% 100%
+)`;
+
 export function resolveDropZoneFromPointer(
   localX: number,
   localY: number,
   width: number,
   height: number,
+  splitDirection: SplitDirection | null,
 ): DropZone {
   if (width <= 0 || height <= 0) {
     return "center";
   }
   const nx = localX / width;
   const ny = localY / height;
-  const edgeThreshold = 0.25;
-
-  const distLeft = nx;
-  const distRight = 1 - nx;
-  const distTop = ny;
-  const distBottom = 1 - ny;
-  const minEdge = Math.min(distLeft, distRight, distTop, distBottom);
-
-  if (minEdge > edgeThreshold) {
-    return "center";
+  if (
+    splitDirection === "horizontal" &&
+    ny < DROP_ZONE_EDGE_HEIGHT_RATIO
+  ) {
+    return "top";
   }
-  if (minEdge === distLeft) return "left";
-  if (minEdge === distRight) return "right";
-  if (minEdge === distTop) return "top";
-  return "bottom";
+  if (
+    splitDirection === "horizontal" &&
+    ny > 1 - DROP_ZONE_EDGE_HEIGHT_RATIO
+  ) {
+    return "bottom";
+  }
+  if (splitDirection === "vertical" && nx < DROP_ZONE_SIDE_WIDTH_RATIO) {
+    return "left";
+  }
+  if (
+    splitDirection === "vertical" &&
+    nx > 1 - DROP_ZONE_SIDE_WIDTH_RATIO
+  ) {
+    return "right";
+  }
+  return "center";
 }
 
 function getDropHighlightStyle(
   zone: DropZone,
   rect: ComputedCameraRect,
-): { left: number; top: number; width: number; height: number } {
+  splitDirection: SplitDirection | null,
+): { left: number; top: number; width: number; height: number; clipPath?: string } {
   switch (zone) {
     case "left":
-      return { left: rect.left, top: rect.top, width: Math.round(rect.width * 0.5), height: rect.height };
+      return {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width * DROP_ZONE_SIDE_WIDTH_RATIO,
+        height: rect.height,
+      };
     case "right":
       return {
-        left: rect.left + Math.round(rect.width * 0.5),
+        left: rect.left + rect.width * (1 - DROP_ZONE_SIDE_WIDTH_RATIO),
         top: rect.top,
-        width: Math.round(rect.width * 0.5),
+        width: rect.width * DROP_ZONE_SIDE_WIDTH_RATIO,
         height: rect.height,
       };
     case "top":
-      return { left: rect.left, top: rect.top, width: rect.width, height: Math.round(rect.height * 0.5) };
+      return {
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height * DROP_ZONE_EDGE_HEIGHT_RATIO,
+      };
     case "bottom":
       return {
         left: rect.left,
-        top: rect.top + Math.round(rect.height * 0.5),
+        top: rect.top + rect.height * (1 - DROP_ZONE_EDGE_HEIGHT_RATIO),
         width: rect.width,
-        height: Math.round(rect.height * 0.5),
+        height: rect.height * DROP_ZONE_EDGE_HEIGHT_RATIO,
       };
     case "center":
       return {
-        left: rect.left + Math.round(rect.width * 0.15),
-        top: rect.top + Math.round(rect.height * 0.15),
-        width: Math.round(rect.width * 0.7),
-        height: Math.round(rect.height * 0.7),
+        left: rect.left,
+        top: rect.top,
+        width: rect.width,
+        height: rect.height,
+        clipPath:
+          splitDirection === "vertical"
+            ? DROP_ZONE_SWAP_VERTICAL_CLIP_PATH
+            : splitDirection === "horizontal"
+              ? DROP_ZONE_SWAP_HORIZONTAL_CLIP_PATH
+              : undefined,
       };
   }
 }
@@ -181,12 +222,17 @@ export function SplitDividerLayer({
 interface DropZoneOverlayProps {
   targetRect: ComputedCameraRect;
   activeZone: DropZone;
+  splitDirection: SplitDirection | null;
 }
 
-export function DropZoneOverlay({ targetRect, activeZone }: DropZoneOverlayProps) {
+export function DropZoneOverlay({
+  targetRect,
+  activeZone,
+  splitDirection,
+}: DropZoneOverlayProps) {
   const { messages } = useLocale();
   const vw = messages.studio.videoWorkspace;
-  const highlight = getDropHighlightStyle(activeZone, targetRect);
+  const highlight = getDropHighlightStyle(activeZone, targetRect, splitDirection);
   const labelMap: Record<DropZone, string> = {
     center: vw.dropZoneCenter,
     left: vw.dropZoneLeft,
@@ -197,13 +243,17 @@ export function DropZoneOverlay({ targetRect, activeZone }: DropZoneOverlayProps
 
   return (
     <div
+      data-drop-zone-overlay={activeZone}
       style={{
         left: `${highlight.left}px`,
         top: `${highlight.top}px`,
         width: `${highlight.width}px`,
         height: `${highlight.height}px`,
+        clipPath: highlight.clipPath,
       }}
-      className="pointer-events-none absolute z-30 flex items-center justify-center rounded border-2 border-blue-500 bg-blue-500/20 transition-all duration-75"
+      className={`pointer-events-none absolute z-30 flex items-center justify-center border-2 border-blue-500 bg-blue-500/20 transition-all duration-75 ${
+        activeZone === "center" ? "" : "rounded"
+      }`}
     >
       <span className="rounded bg-blue-600 px-2 py-0.5 text-xs font-medium text-white">
         {labelMap[activeZone]}

@@ -125,6 +125,20 @@ function HeaderBarInner({
         </Button>
 
         <Link
+          to="/home"
+          aria-label="Rovon Home"
+          className="flex shrink-0 items-center rounded px-1 py-1 transition-colors duration-100 hover:bg-zinc-100 dark:hover:bg-neutral-800"
+        >
+          <img
+            src="/images/rovon-logo.png"
+            alt="Rovon"
+            className="h-5 w-auto object-contain dark:invert dark:hue-rotate-180"
+          />
+        </Link>
+
+        <span className="text-zinc-300 dark:text-neutral-700">/</span>
+
+        <Link
           to="/datasets"
           className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-zinc-600 transition-colors duration-100 hover:bg-zinc-100 hover:text-zinc-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
