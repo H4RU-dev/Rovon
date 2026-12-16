@@ -48,9 +48,9 @@ test("enforces owned shared-team blocker for Alice and completes 2-step deletion
 
   // Step 1 confirmation dialog
   await expect(
-    page.getByRole("heading", { name: /アカウントを削除しますか？（ステップ 1 \/ 2）/ }),
+    page.getByRole("heading", { name: /アカウント削除の確認（ステップ 1 \/ 2）/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "理解しました、次へ進む" }).click();
+  await page.getByRole("button", { name: "注意事項に同意して次へ" }).click();
 
   // Step 2: wrong password returns an error alert and stays inside the dialog.
   const passwordInput = page.locator("#delete-account-password");
