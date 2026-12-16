@@ -11,7 +11,7 @@ import {
   createInitialWorkspaceLayout,
   enterFocusMode,
   exitFocusMode,
-  getLowestCommonSplitDirection,
+  getLeafParentSplitDirection,
   hidePipCamera,
   loadSavedWorkspaceLayout,
   MAX_LAYOUT_HISTORY,
@@ -101,9 +101,8 @@ describe("videoWorkspaceLayout", () => {
     expect(base.splitRoot.type).toBe("split");
     if (base.splitRoot.type !== "split") throw new Error("expected split");
     expect(base.splitRoot.direction).toBe("horizontal");
-    expect(getLowestCommonSplitDirection(base.splitRoot, "top", "wrist")).toBe(
-      "horizontal",
-    );
+    expect(getLeafParentSplitDirection(base.splitRoot, "top")).toBe("horizontal");
+    expect(getLeafParentSplitDirection(base.splitRoot, "wrist")).toBe("horizontal");
 
     // Drag wrist below top -> vertical split with top first.
     const vertical = applySplitDrop(base.splitRoot, "wrist", "top", "bottom");
@@ -111,9 +110,8 @@ describe("videoWorkspaceLayout", () => {
     if (vertical.type === "split") {
       expect(vertical.direction).toBe("vertical");
       expect(collectSplitLeafKeys(vertical)).toEqual(["top", "wrist"]);
-      expect(getLowestCommonSplitDirection(vertical, "top", "wrist")).toBe(
-        "vertical",
-      );
+      expect(getLeafParentSplitDirection(vertical, "top")).toBe("vertical");
+      expect(getLeafParentSplitDirection(vertical, "wrist")).toBe("vertical");
     }
 
     // Drag the lower wrist camera to the right of top -> side-by-side.
@@ -133,6 +131,27 @@ describe("videoWorkspaceLayout", () => {
     expect(collectSplitLeafKeys(swapped)).toEqual(["wrist", "top"]);
   });
 
+  it("uses the source panel's local direction across mixed split branches", () => {
+    const root: SplitTreeNode = {
+      type: "split",
+      id: "root",
+      direction: "horizontal",
+      ratio: 0.6,
+      first: {
+        type: "split",
+        id: "stack",
+        direction: "vertical",
+        ratio: 0.5,
+        first: { type: "leaf", id: "top-leaf", cameraKey: "top" },
+        second: { type: "leaf", id: "wrist-leaf", cameraKey: "wrist" },
+      },
+      second: { type: "leaf", id: "side-leaf", cameraKey: "side" },
+    };
+
+    expect(getLeafParentSplitDirection(root, "wrist")).toBe("vertical");
+    expect(getLeafParentSplitDirection(root, "side")).toBe("horizontal");
+  });
+
   it("moves one of three cameras beside a target while retaining the other branch", () => {
     const root: SplitTreeNode = {
       type: "split",
@@ -150,10 +169,9 @@ describe("videoWorkspaceLayout", () => {
       },
     };
 
-    expect(getLowestCommonSplitDirection(root, "top", "wrist")).toBe("vertical");
-    expect(getLowestCommonSplitDirection(root, "wrist", "right")).toBe(
-      "horizontal",
-    );
+    expect(getLeafParentSplitDirection(root, "top")).toBe("vertical");
+    expect(getLeafParentSplitDirection(root, "wrist")).toBe("horizontal");
+    expect(getLeafParentSplitDirection(root, "right")).toBe("horizontal");
 
     const moved = applySplitDrop(root, "wrist", "top", "right");
     expect(moved.type).toBe("split");

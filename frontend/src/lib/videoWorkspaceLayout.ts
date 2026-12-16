@@ -429,36 +429,26 @@ export function collectSplitLeafKeys(node: SplitTreeNode): string[] {
   return [...collectSplitLeafKeys(node.first), ...collectSplitLeafKeys(node.second)];
 }
 
-export function getLowestCommonSplitDirection(
+export function getLeafParentSplitDirection(
   root: SplitTreeNode,
-  cameraKeyA: string,
-  cameraKeyB: string,
+  cameraKey: string,
 ): SplitDirection | null {
-  const leafKeys = collectSplitLeafKeys(root);
-  if (
-    cameraKeyA === cameraKeyB ||
-    !leafKeys.includes(cameraKeyA) ||
-    !leafKeys.includes(cameraKeyB)
-  ) {
-    return null;
-  }
-
-  const findDirection = (node: SplitTreeNode): SplitDirection | null => {
+  const findDirection = (
+    node: SplitTreeNode,
+    parentDirection: SplitDirection | null,
+  ): SplitDirection | null => {
     if (node.type === "leaf") {
-      return null;
+      return node.cameraKey === cameraKey ? parentDirection : null;
     }
 
-    const firstKeys = collectSplitLeafKeys(node.first);
-    const hasAInFirst = firstKeys.includes(cameraKeyA);
-    const hasBInFirst = firstKeys.includes(cameraKeyB);
-    if (hasAInFirst !== hasBInFirst) {
-      return node.direction;
+    const firstDirection = findDirection(node.first, node.direction);
+    if (firstDirection !== null) {
+      return firstDirection;
     }
-
-    return findDirection(hasAInFirst ? node.first : node.second);
+    return findDirection(node.second, node.direction);
   };
 
-  return findDirection(root);
+  return findDirection(root, null);
 }
 
 function swapLeafKeys(

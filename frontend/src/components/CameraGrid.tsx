@@ -28,7 +28,7 @@ import {
   computeWorkspaceGeometry,
   createEmptyLayoutHistory,
   createInitialWorkspaceLayout,
-  getLowestCommonSplitDirection,
+  getLeafParentSplitDirection,
   type DropZone,
   type SplitDirection,
   enterFocusMode,
@@ -397,10 +397,9 @@ function CameraGridInner({
             localY >= rect.top &&
             localY <= rect.top + rect.height
           ) {
-            const splitDirection = getLowestCommonSplitDirection(
+            const splitDirection = getLeafParentSplitDirection(
               layoutRef.current.splitRoot,
               interaction.sourceCameraKey,
-              key,
             );
             matched = {
               cameraKey: key,

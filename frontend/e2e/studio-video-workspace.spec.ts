@@ -352,7 +352,7 @@ test("supports split divider drag with persistence, reset, Focus PiP swap, and s
   expect(restoredRightWristBox.x).toBeGreaterThan(restoredRightTopBox.x);
 });
 
-test("raises the last clicked PiP above other PiPs without covering the main camera", async ({
+test("keeps source-axis drop zones across branches and raises clicked PiPs", async ({
   page,
 }) => {
   const state = await installMockRovonApi(page, { initialUser: "alice01" });
@@ -360,6 +360,16 @@ test("raises the last clicked PiP above other PiPs without covering the main cam
   const episodeState = state.episodeStateByDataset.get("ds-so101");
   if (!dataset || !episodeState) {
     throw new Error("Expected ds-so101 mock state");
+  }
+  const topKey = "observation.images.top";
+  dataset.cameras = dataset.cameras.filter((camera) => camera.key === topKey);
+  for (const episode of episodeState.episodes) {
+    episode.cameras = episode.cameras.filter(
+      (camera) => camera.camera_key === topKey,
+    );
+    for (const clip of episode.clips) {
+      clip.cameras = clip.cameras.filter((camera) => camera.camera_key === topKey);
+    }
   }
 
   for (const camera of [
@@ -413,16 +423,76 @@ test("raises the last clicked PiP above other PiPs without covering the main cam
     }
   }
 
+  const pipAKey = "observation.images.pip_a";
+  const pipBKey = "observation.images.pip_b";
+  const cameraKeys = [topKey, pipAKey, pipBKey];
+  const workspaceKey = `rovon.video_workspace.v1.${[...cameraKeys].sort().join("+")}`;
+  const workspaceLayout = {
+    version: 1,
+    mode: "split",
+    splitRoot: {
+      type: "split",
+      id: "root",
+      direction: "horizontal",
+      ratio: 0.6,
+      first: {
+        type: "split",
+        id: "vertical-pair",
+        direction: "vertical",
+        ratio: 0.5,
+        first: { type: "leaf", id: "top-leaf", cameraKey: topKey },
+        second: { type: "leaf", id: "pip-a-leaf", cameraKey: pipAKey },
+      },
+      second: { type: "leaf", id: "pip-b-leaf", cameraKey: pipBKey },
+    },
+    focus: {
+      mainCameraKey: topKey,
+      pips: {
+        [pipAKey]: { corner: "bottom-right", widthPct: 0.24 },
+        [pipBKey]: { corner: "bottom-left", widthPct: 0.24 },
+      },
+      hiddenCameraKeys: [],
+    },
+  };
+
   await page.goto("/datasets/ds-so101");
-  const mainTile = page
-    .locator('[data-camera-key="observation.images.top"]:visible')
-    .first();
+  await page.evaluate(
+    ({ key, layout }) => window.localStorage.setItem(key, JSON.stringify(layout)),
+    { key: workspaceKey, layout: workspaceLayout },
+  );
+  await page.reload();
+  const mainTile = page.locator(`[data-camera-key="${topKey}"]:visible`).first();
   const firstPip = page
-    .locator('[data-camera-key="observation.images.pip_a"]:visible')
+    .locator(`[data-camera-key="${pipAKey}"]:visible`)
     .first();
   const secondPip = page
-    .locator('[data-camera-key="observation.images.pip_b"]:visible')
+    .locator(`[data-camera-key="${pipBKey}"]:visible`)
     .first();
+  await expect(firstPip).toHaveAttribute("data-camera-role", "split");
+  await expect(secondPip).toHaveAttribute("data-camera-role", "split");
+
+  const sourceBox = await firstPip.boundingBox();
+  const targetBox = await secondPip.boundingBox();
+  if (!sourceBox || !targetBox) {
+    throw new Error("Expected mixed split branch bounds");
+  }
+  const dropOverlay = page.locator("[data-drop-zone-overlay]");
+  await page.mouse.move(
+    sourceBox.x + sourceBox.width / 2,
+    sourceBox.y + sourceBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    targetBox.x + targetBox.width * 0.95,
+    targetBox.y + targetBox.height / 2,
+    { steps: 6 },
+  );
+  await expect(dropOverlay).toHaveAttribute("data-drop-zone-overlay", "right");
+  await page.mouse.up();
+  const movedSourceBox = await firstPip.boundingBox();
+  const movedTargetBox = await secondPip.boundingBox();
+  expect(movedSourceBox?.x ?? 0).toBeGreaterThan(movedTargetBox?.x ?? 0);
+
   await mainTile
     .getByRole("button", {
       name: /^(このカメラをメイン表示（他はワイプ化）|Set as main camera \(others become PiP\))$/,
