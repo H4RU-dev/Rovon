@@ -100,4 +100,3 @@ uv run --project backend python -m rovon_server.team_cli set-default-owner <user
 | `ROVON_COOKIE_SECURE` | `auto` | `auth.py` | セッション Cookie の `Secure` 属性（`auto` / `true` / `false`） |
 | `ROVON_DEFAULT_TEAM_AUTO_JOIN` | `false` | `teams.py`, `database.py` | `true` の場合、新規ユーザーを共有 `Default` チームへ `viewer` として自動参加 |
 | `ROVON_INITIAL_OWNER_USERNAME` | `""` | `teams.py`, `database.py` | `Default` チームに Owner が未設定のとき、指定ユーザー名（大小文字非区別）を `owner` に設定 |
-| `ROVON_DEFAULT_EPISODE_AUTO_LOCK` | `false` | `presence.py` | 新規共有チームおよび初期 `Default` チーム作成時の `episode_auto_lock` 既定値 |

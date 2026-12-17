@@ -321,6 +321,30 @@ class CuratedEpisode(Base):
         default=1,
         server_default="1",
     )
+    task_updated_version: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+    clips_updated_version: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+    deleted_updated_version: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
+    structure_updated_version: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+        default=0,
+        server_default="0",
+    )
     frame_count: Mapped[int] = mapped_column(
         Integer,
         nullable=False,

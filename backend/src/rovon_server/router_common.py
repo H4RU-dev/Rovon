@@ -9,7 +9,7 @@ from fastapi import Depends, Header, HTTPException
 from .auth import require_authenticated_user
 from .authorization import build_scoped_actor_id
 from .database import User
-from .presence import EpisodeLockedError
+from .editor_common import EditConflictError
 
 DISCONNECT_POLL_INTERVAL_S = 0.25
 CLIENT_CLOSED_REQUEST_STATUS = 499
@@ -24,13 +24,12 @@ def get_actor_id(
     return build_scoped_actor_id(current_user.id, x_rovon_actor_id)
 
 
-def _raise_episode_locked_http_error(exc: EpisodeLockedError) -> NoReturn:
+def _raise_edit_conflict_http_error(exc: EditConflictError) -> NoReturn:
     raise HTTPException(
-        status_code=423,
+        status_code=409,
         detail={
-            "code": "episode_locked",
-            "message": exc.message,
-            "episode_id": exc.episode_id,
-            "locked_by": exc.locked_by.model_dump(),
+            "code": "edit_conflict",
+            "reason": exc.reason,
+            "message": str(exc),
         },
     ) from exc

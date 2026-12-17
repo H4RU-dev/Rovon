@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAppSession } from "@/components/AppSessionProvider";
 import { WorkspaceAccountPopover } from "@/components/workspace/WorkspaceAccountPopover";
 import { WorkspaceSidebar, type WorkspaceNavItem } from "@/components/workspace/WorkspaceSidebar";
@@ -39,6 +39,33 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const mobileMenuBtnRef = useRef<HTMLButtonElement | null>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const wasMobileNavOpenRef = useRef(false);
+
+  useEffect(() => {
+    const mainEl = mainRef.current;
+    if (mainEl) {
+      mainEl.inert = mobileNavOpen;
+    }
+    if (mobileNavOpen) {
+      wasMobileNavOpenRef.current = true;
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+          setMobileNavOpen(false);
+        }
+      };
+      window.addEventListener("keydown", onKeyDown);
+      return () => {
+        window.removeEventListener("keydown", onKeyDown);
+      };
+    }
+    if (wasMobileNavOpenRef.current) {
+      wasMobileNavOpenRef.current = false;
+      mobileMenuBtnRef.current?.focus();
+    }
+    return undefined;
+  }, [mobileNavOpen]);
 
   // Restore sidebar preference post-mount to avoid SSR hydration mismatch.
   useEffect(() => {
@@ -80,7 +107,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
 
   if (authStatus !== "authenticated" || !authSession) {
     return (
-      <div className="flex h-dvh w-screen items-center justify-center bg-white text-neutral-600 dark:bg-neutral-950 dark:text-neutral-400">
+      <div className="flex h-dvh w-full items-center justify-center bg-white text-neutral-600 dark:bg-neutral-950 dark:text-neutral-400">
         <div className="flex items-center gap-2.5 text-sm font-medium">
           <Loader2 className="h-4 w-4 animate-spin text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
           <span>{messages.status.checkingAuth}</span>
@@ -139,17 +166,19 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="flex h-dvh w-screen flex-col overflow-hidden bg-white text-neutral-950 dark:bg-neutral-950 dark:text-neutral-50">
+    <div className="flex h-dvh w-full flex-col overflow-hidden bg-white text-neutral-950 dark:bg-neutral-950 dark:text-neutral-50">
       {/* Top workspace header */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-neutral-200 bg-white px-4 dark:border-neutral-800 dark:bg-neutral-900">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-neutral-200 bg-white px-3.5 dark:border-neutral-800 dark:bg-neutral-900">
+        <div className="flex min-w-0 items-center gap-2.5">
           {/* Mobile menu toggle */}
           <Button
+            ref={mobileMenuBtnRef}
             variant="ghost"
             size="icon"
             onClick={() => setMobileNavOpen((prev) => !prev)}
             aria-label="Toggle navigation"
-            className="h-9 w-9 rounded text-neutral-700 hover:bg-neutral-100 md:hidden dark:text-neutral-300 dark:hover:bg-neutral-800"
+            aria-expanded={mobileNavOpen}
+            className="h-8 w-8 rounded text-neutral-700 hover:bg-neutral-100 md:hidden dark:text-neutral-300 dark:hover:bg-neutral-800"
           >
             {mobileNavOpen ? (
               <X className="h-4 w-4" strokeWidth={1.75} />
@@ -166,7 +195,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             title={sidebarCollapsed ? "Expand workspace sidebar" : "Collapse workspace sidebar"}
             aria-label={sidebarCollapsed ? "Expand workspace sidebar" : "Collapse workspace sidebar"}
             aria-pressed={sidebarCollapsed}
-            className="hidden h-9 w-9 rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950 md:inline-flex dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
+            className="hidden h-8 w-8 rounded text-neutral-600 hover:bg-neutral-100 hover:text-neutral-950 md:inline-flex dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-50"
           >
             {sidebarCollapsed ? (
               <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />
@@ -182,7 +211,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
             <img
               src="/images/rovon-logo.png"
               alt="Rovon"
-              className="h-6 w-auto object-contain dark:invert dark:hue-rotate-180"
+              className="h-5 w-auto object-contain dark:invert dark:hue-rotate-180"
             />
           </Link>
 
@@ -193,7 +222,7 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
               aria-label="Team selector"
               value={selectedTeamId}
               onChange={(event) => handleTeamChange(event.target.value)}
-              className="h-9 max-w-[240px] cursor-pointer appearance-none rounded border border-neutral-300 bg-white pr-8 pl-3 text-sm font-medium text-neutral-900 outline-none transition-colors duration-100 hover:border-neutral-400 focus:border-[#0a4c95] dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:hover:border-neutral-600 dark:focus:border-blue-500"
+              className="h-8 max-w-[220px] cursor-pointer appearance-none rounded border border-neutral-300 bg-white pr-8 pl-2.5 text-sm font-medium text-neutral-900 outline-none transition-colors duration-100 hover:border-neutral-400 focus-visible:border-[#0a4c95] focus-visible:ring-2 focus-visible:ring-[#0a4c95]/25 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:hover:border-neutral-600 dark:focus-visible:border-blue-500 dark:focus-visible:ring-blue-500/30"
             >
               {teams.length === 0 ? (
                 <option value="">{messages.nav.noTeams}</option>
@@ -257,7 +286,12 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
           />
         )}
 
-        <main className="min-w-0 flex-1 overflow-y-auto bg-white dark:bg-neutral-950">{children}</main>
+        <main
+          ref={mainRef}
+          className="min-w-0 flex-1 overflow-y-auto overscroll-contain bg-white [scrollbar-gutter:stable] dark:bg-neutral-950"
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

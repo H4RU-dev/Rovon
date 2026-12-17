@@ -80,31 +80,7 @@ export async function handleDatasetAndCurationRoutes(
       await fulfillJson(route, { detail: "Episode not found." }, 404);
       return true;
     }
-    const dsObj = state.datasets.find((d) => d.id === loc.datasetId);
-    const teamRec = dsObj ? state.teams.find((t) => t.id === dsObj.team_id) : undefined;
     const body = request.postDataJSON() as { task_text: string; expected_version?: number };
-    const rawActor = request.headers()["x-rovon-actor-id"] || "default";
-    const scopedActor = `${user.id}:${rawActor}`;
-    if (teamRec?.episode_auto_lock && !teamRec.is_personal) {
-      const lockHolder = state.presenceRoster.find(
-        (p) => p.episode_id === epId && p.has_lock && p.actor_id !== scopedActor,
-      );
-      if (lockHolder) {
-        await fulfillJson(
-          route,
-          {
-            detail: {
-              code: "episode_locked",
-              message: `Episode is currently locked by ${lockHolder.display_name}`,
-              episode_id: epId,
-              locked_by: lockHolder,
-            },
-          },
-          423,
-        );
-        return true;
-      }
-    }
     if (state.simulatedConflictPending && state.simulatedConflictPending.episodeId === epId) {
       const conflictCfg = state.simulatedConflictPending;
       state.simulatedConflictPending = null;
@@ -113,17 +89,38 @@ export async function handleDatasetAndCurationRoutes(
         version: (loc.episode.version ?? 1) + 1,
         tasks: [conflictCfg.serverTask],
         task_summary: conflictCfg.serverTask,
+        is_deleted: conflictCfg.serverDeleted ?? loc.episode.is_deleted,
         updated_at: new Date().toISOString(),
         updated_by_user: conflictCfg.updatedByUser,
       };
-      await fulfillJson(route, { detail: "Episode was modified by another editor." }, 409);
+      await fulfillJson(
+        route,
+        {
+          detail: {
+            code: "edit_conflict",
+            reason: conflictCfg.reason ?? "field_conflict",
+            message: "Episode was modified by another editor.",
+          },
+        },
+        409,
+      );
       return true;
     }
     if (
       body.expected_version !== undefined &&
       (loc.episode.version ?? 1) !== body.expected_version
     ) {
-      await fulfillJson(route, { detail: "Episode was modified by another editor." }, 409);
+      await fulfillJson(
+        route,
+        {
+          detail: {
+            code: "edit_conflict",
+            reason: "field_conflict",
+            message: "Episode was modified by another editor.",
+          },
+        },
+        409,
+      );
       return true;
     }
     const nextTask = body.task_text.trim();

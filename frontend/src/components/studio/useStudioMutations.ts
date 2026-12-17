@@ -33,7 +33,6 @@ interface UseStudioMutationsParams {
   episodeDetailRef: React.RefObject<EpisodeDetail | null>;
   allEpisodesRef: React.RefObject<EpisodeSummary[]>;
   getKnownEpisodeVersion: (episodeId: string) => number | undefined;
-  recordPresenceActivity: () => void;
   setIsMutatingEpisode: React.Dispatch<React.SetStateAction<boolean>>;
   setSelectedMergeIds: React.Dispatch<React.SetStateAction<string[]>>;
   setErrorMessage: React.Dispatch<React.SetStateAction<string>>;
@@ -81,7 +80,6 @@ export function useStudioMutations({
   episodeDetailRef,
   allEpisodesRef,
   getKnownEpisodeVersion,
-  recordPresenceActivity,
   setIsMutatingEpisode,
   setSelectedMergeIds,
   setErrorMessage,
@@ -91,6 +89,18 @@ export function useStudioMutations({
   applyBulkEpisodeDeletionState,
   handleEditFailure,
 }: UseStudioMutationsParams) {
+  const requireKnownEpisodeVersion = useCallback(
+    (episodeId: string): number | null => {
+      const version = getKnownEpisodeVersion(episodeId);
+      if (version === undefined) {
+        setErrorMessage("Episode version is unavailable. Please reload the dataset.");
+        return null;
+      }
+      return version;
+    },
+    [getKnownEpisodeVersion, setErrorMessage],
+  );
+
   const collectOrderedSelection = useCallback(
     (minCount: number) => {
       const orderedIds = allEpisodes
@@ -98,36 +108,31 @@ export function useStudioMutations({
         .map((ep) => ep.id);
       if (orderedIds.length < minCount) return null;
       const expectedVersions: Record<string, number> = {};
-      let hasAllVersions = true;
       for (const id of orderedIds) {
         const ver = getKnownEpisodeVersion(id);
         if (ver === undefined) {
-          hasAllVersions = false;
-          break;
+          setErrorMessage("Episode version is unavailable for one or more selected items. Please reload.");
+          return null;
         }
         expectedVersions[id] = ver;
       }
       return {
         orderedIds,
-        expectedVersions: hasAllVersions ? expectedVersions : undefined,
+        expectedVersions,
       };
     },
-    [allEpisodes, getKnownEpisodeVersion, selectedMergeIds],
+    [allEpisodes, getKnownEpisodeVersion, selectedMergeIds, setErrorMessage],
   );
   const handleTrimEpisode = useCallback(
     async (episodeId: string, startFrame: number, endFrame: number) => {
       if (isMutatingEpisode) return;
-      recordPresenceActivity();
+      const expectedVersion = requireKnownEpisodeVersion(episodeId);
+      if (expectedVersion === null) return;
       const frameBeforeEdit = playbackStore.getLiveFrame();
       setIsMutatingEpisode(true);
       setErrorMessage("");
       try {
-        const result = await trimEpisode(
-          episodeId,
-          startFrame,
-          endFrame,
-          getKnownEpisodeVersion(episodeId),
-        );
+        const result = await trimEpisode(episodeId, startFrame, endFrame, expectedVersion);
         await applyInPlaceEditResult(result, {
           preservePlayback: true,
           frameBeforeEdit,
@@ -154,11 +159,10 @@ export function useStudioMutations({
     [
       allEpisodesRef,
       applyInPlaceEditResult,
-      getKnownEpisodeVersion,
       handleEditFailure,
       isMutatingEpisode,
       playbackStore,
-      recordPresenceActivity,
+      requireKnownEpisodeVersion,
       setErrorMessage,
       setIsMutatingEpisode,
     ],
@@ -183,12 +187,13 @@ export function useStudioMutations({
   const handleResetTrim = useCallback(
     async (episodeId: string) => {
       if (isMutatingEpisode) return;
-      recordPresenceActivity();
+      const expectedVersion = requireKnownEpisodeVersion(episodeId);
+      if (expectedVersion === null) return;
       const frameBeforeEdit = playbackStore.getLiveFrame();
       setIsMutatingEpisode(true);
       setErrorMessage("");
       try {
-        const result = await resetEpisodeTrim(episodeId, getKnownEpisodeVersion(episodeId));
+        const result = await resetEpisodeTrim(episodeId, expectedVersion);
         await applyInPlaceEditResult(result, { preservePlayback: true, frameBeforeEdit });
       } catch (err) {
         await handleEditFailure(
@@ -209,11 +214,10 @@ export function useStudioMutations({
     [
       allEpisodesRef,
       applyInPlaceEditResult,
-      getKnownEpisodeVersion,
       handleEditFailure,
       isMutatingEpisode,
       playbackStore,
-      recordPresenceActivity,
+      requireKnownEpisodeVersion,
       setErrorMessage,
       setIsMutatingEpisode,
     ],
@@ -229,16 +233,13 @@ export function useStudioMutations({
   const handleUpdateTask = useCallback(
     async (episodeId: string, taskText: string) => {
       if (isMutatingEpisode) return;
-      recordPresenceActivity();
+      const expectedVersion = requireKnownEpisodeVersion(episodeId);
+      if (expectedVersion === null) return;
       const frameBeforeEdit = playbackStore.getLiveFrame();
       setIsMutatingEpisode(true);
       setErrorMessage("");
       try {
-        const result = await updateEpisodeTask(
-          episodeId,
-          taskText,
-          getKnownEpisodeVersion(episodeId),
-        );
+        const result = await updateEpisodeTask(episodeId, taskText, expectedVersion);
         await applyInPlaceEditResult(result, { preservePlayback: true, frameBeforeEdit });
       } catch (err) {
         await handleEditFailure(
@@ -260,11 +261,10 @@ export function useStudioMutations({
     [
       allEpisodesRef,
       applyInPlaceEditResult,
-      getKnownEpisodeVersion,
       handleEditFailure,
       isMutatingEpisode,
       playbackStore,
-      recordPresenceActivity,
+      requireKnownEpisodeVersion,
       setErrorMessage,
       setIsMutatingEpisode,
     ],
@@ -273,16 +273,13 @@ export function useStudioMutations({
   const handleSplitEpisode = useCallback(
     async (episodeId: string, splitAtFrame: number) => {
       if (isMutatingEpisode) return;
-      recordPresenceActivity();
+      const expectedVersion = requireKnownEpisodeVersion(episodeId);
+      if (expectedVersion === null) return;
       playbackStore.pause();
       setIsMutatingEpisode(true);
       setErrorMessage("");
       try {
-        const result = await splitEpisode(
-          episodeId,
-          splitAtFrame,
-          getKnownEpisodeVersion(episodeId),
-        );
+        const result = await splitEpisode(episodeId, splitAtFrame, expectedVersion);
         await applyStructuralEditResult(result, { pauseAtStart: true });
       } catch (err) {
         await handleEditFailure(
@@ -304,11 +301,10 @@ export function useStudioMutations({
     [
       allEpisodesRef,
       applyStructuralEditResult,
-      getKnownEpisodeVersion,
       handleEditFailure,
       isMutatingEpisode,
       playbackStore,
-      recordPresenceActivity,
+      requireKnownEpisodeVersion,
       setErrorMessage,
       setIsMutatingEpisode,
     ],
@@ -325,16 +321,13 @@ export function useStudioMutations({
   const handleReorderClips = useCallback(
     async (episodeId: string, clipIndices: number[]) => {
       if (isMutatingEpisode) return;
-      recordPresenceActivity();
+      const expectedVersion = requireKnownEpisodeVersion(episodeId);
+      if (expectedVersion === null) return;
       const frameBeforeEdit = playbackStore.getLiveFrame();
       setIsMutatingEpisode(true);
       setErrorMessage("");
       try {
-        const result = await reorderEpisodeClips(
-          episodeId,
-          clipIndices,
-          getKnownEpisodeVersion(episodeId),
-        );
+        const result = await reorderEpisodeClips(episodeId, clipIndices, expectedVersion);
         await applyInPlaceEditResult(result, {
           preservePlayback: false,
           frameBeforeEdit,
@@ -360,11 +353,10 @@ export function useStudioMutations({
     [
       allEpisodesRef,
       applyInPlaceEditResult,
-      getKnownEpisodeVersion,
       handleEditFailure,
       isMutatingEpisode,
       playbackStore,
-      recordPresenceActivity,
+      requireKnownEpisodeVersion,
       setErrorMessage,
       setIsMutatingEpisode,
     ],
@@ -373,16 +365,13 @@ export function useStudioMutations({
   const handleUnmergeClip = useCallback(
     async (episodeId: string, clipIndex: number) => {
       if (isMutatingEpisode) return;
-      recordPresenceActivity();
+      const expectedVersion = requireKnownEpisodeVersion(episodeId);
+      if (expectedVersion === null) return;
       playbackStore.pause();
       setIsMutatingEpisode(true);
       setErrorMessage("");
       try {
-        const result = await unmergeClip(
-          episodeId,
-          clipIndex,
-          getKnownEpisodeVersion(episodeId),
-        );
+        const result = await unmergeClip(episodeId, clipIndex, expectedVersion);
         await applyStructuralEditResult(result, { pauseAtStart: true });
       } catch (err) {
         await handleEditFailure(
@@ -404,11 +393,10 @@ export function useStudioMutations({
     [
       allEpisodesRef,
       applyStructuralEditResult,
-      getKnownEpisodeVersion,
       handleEditFailure,
       isMutatingEpisode,
       playbackStore,
-      recordPresenceActivity,
+      requireKnownEpisodeVersion,
       setErrorMessage,
       setIsMutatingEpisode,
     ],
@@ -418,7 +406,6 @@ export function useStudioMutations({
     if (!selectedDatasetId || selectedMergeIds.length < 2 || isMutatingEpisode) return;
     const selection = collectOrderedSelection(2);
     if (!selection) return;
-    recordPresenceActivity();
     playbackStore.pause();
     setSelectedMergeIds([]);
     setIsMutatingEpisode(true);
@@ -446,7 +433,6 @@ export function useStudioMutations({
     handleEditFailure,
     isMutatingEpisode,
     playbackStore,
-    recordPresenceActivity,
     selectedDatasetId,
     selectedMergeIds.length,
     setErrorMessage,
@@ -458,7 +444,6 @@ export function useStudioMutations({
     if (!selectedDatasetId || selectedMergeIds.length < 1 || isMutatingEpisode) return;
     const selection = collectOrderedSelection(1);
     if (!selection) return;
-    recordPresenceActivity();
     if (selection.orderedIds.includes(selectedEpisodeId)) {
       playbackStore.pause();
     }
@@ -471,7 +456,10 @@ export function useStudioMutations({
         selection.orderedIds,
         selection.expectedVersions,
       );
-      applyBulkEpisodeDeletionState(result.affected_episode_ids, true, result.history);
+      const versionsMap = result.updated_versions
+        ? new Map(Object.entries(result.updated_versions).map(([id, ver]) => [id, Number(ver)]))
+        : undefined;
+      applyBulkEpisodeDeletionState(result.affected_episode_ids, true, result.history, versionsMap);
     } catch (err) {
       await handleEditFailure(
         err,
@@ -488,7 +476,6 @@ export function useStudioMutations({
     handleEditFailure,
     isMutatingEpisode,
     playbackStore,
-    recordPresenceActivity,
     selectedDatasetId,
     selectedEpisodeId,
     selectedMergeIds.length,
@@ -499,7 +486,6 @@ export function useStudioMutations({
 
   const handleUndo = useCallback(async () => {
     if (!selectedDatasetId || !historyState?.can_undo || isMutatingEpisode) return;
-    recordPresenceActivity();
     playbackStore.pause();
     setSelectedMergeIds([]);
     setIsMutatingEpisode(true);
@@ -523,7 +509,6 @@ export function useStudioMutations({
     historyState,
     isMutatingEpisode,
     playbackStore,
-    recordPresenceActivity,
     selectedDatasetId,
     selectedEpisodeId,
     setErrorMessage,
@@ -533,7 +518,6 @@ export function useStudioMutations({
 
   const handleRedo = useCallback(async () => {
     if (!selectedDatasetId || !historyState?.can_redo || isMutatingEpisode) return;
-    recordPresenceActivity();
     playbackStore.pause();
     setSelectedMergeIds([]);
     setIsMutatingEpisode(true);
@@ -557,7 +541,6 @@ export function useStudioMutations({
     historyState,
     isMutatingEpisode,
     playbackStore,
-    recordPresenceActivity,
     selectedDatasetId,
     selectedEpisodeId,
     setErrorMessage,
@@ -567,11 +550,13 @@ export function useStudioMutations({
 
   const handleDeleteEpisode = useCallback(
     async (episodeId: string) => {
-      recordPresenceActivity();
+      if (isMutatingEpisode) return;
+      const expectedVersion = requireKnownEpisodeVersion(episodeId);
+      if (expectedVersion === null) return;
       setIsMutatingEpisode(true);
       setErrorMessage("");
       try {
-        const res = await deleteEpisode(episodeId, getKnownEpisodeVersion(episodeId));
+        const res = await deleteEpisode(episodeId, expectedVersion);
         applyEpisodeDeletionState(res.id, res.is_deleted, res.history, res.version);
       } catch (err) {
         await handleEditFailure(
@@ -592,9 +577,9 @@ export function useStudioMutations({
     [
       allEpisodesRef,
       applyEpisodeDeletionState,
-      getKnownEpisodeVersion,
       handleEditFailure,
-      recordPresenceActivity,
+      isMutatingEpisode,
+      requireKnownEpisodeVersion,
       setErrorMessage,
       setIsMutatingEpisode,
     ],
@@ -602,11 +587,13 @@ export function useStudioMutations({
 
   const handleRestoreEpisode = useCallback(
     async (episodeId: string) => {
-      recordPresenceActivity();
+      if (isMutatingEpisode) return;
+      const expectedVersion = requireKnownEpisodeVersion(episodeId);
+      if (expectedVersion === null) return;
       setIsMutatingEpisode(true);
       setErrorMessage("");
       try {
-        const res = await restoreEpisode(episodeId, getKnownEpisodeVersion(episodeId));
+        const res = await restoreEpisode(episodeId, expectedVersion);
         applyEpisodeDeletionState(res.id, res.is_deleted, res.history, res.version);
       } catch (err) {
         await handleEditFailure(
@@ -627,9 +614,9 @@ export function useStudioMutations({
     [
       allEpisodesRef,
       applyEpisodeDeletionState,
-      getKnownEpisodeVersion,
       handleEditFailure,
-      recordPresenceActivity,
+      isMutatingEpisode,
+      requireKnownEpisodeVersion,
       setErrorMessage,
       setIsMutatingEpisode,
     ],

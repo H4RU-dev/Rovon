@@ -253,6 +253,18 @@ def ensure_schema_migrations(engine: Engine) -> None:
                 conn.execute(
                     text("ALTER TABLE curated_episodes ADD COLUMN version INTEGER NOT NULL DEFAULT 1")
                 )
+            for sub_col in (
+                "task_updated_version",
+                "clips_updated_version",
+                "deleted_updated_version",
+                "structure_updated_version",
+            ):
+                if sub_col not in columns:
+                    conn.execute(
+                        text(
+                            f"ALTER TABLE curated_episodes ADD COLUMN {sub_col} INTEGER NOT NULL DEFAULT 0"
+                        )
+                    )
             if "updated_by" not in columns:
                 conn.execute(
                     text(
@@ -317,16 +329,3 @@ def ensure_schema_migrations(engine: Engine) -> None:
                 )
             if "avatar_version" not in user_columns:
                 conn.execute(text("ALTER TABLE users ADD COLUMN avatar_version TEXT"))
-
-        if inspector.has_table("episode_presence"):
-            ep_presence_indexes = {
-                idx["name"] for idx in inspector.get_indexes("episode_presence")
-            }
-            if "uq_episode_presence_active_lock" not in ep_presence_indexes:
-                conn.execute(
-                    text(
-                        "CREATE UNIQUE INDEX IF NOT EXISTS uq_episode_presence_active_lock "
-                        "ON episode_presence (episode_id) "
-                        "WHERE has_lock IS TRUE AND episode_id IS NOT NULL"
-                    )
-                )

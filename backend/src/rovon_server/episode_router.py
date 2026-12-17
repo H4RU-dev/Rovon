@@ -48,8 +48,7 @@ from .models import (
     UnmergeClipRequest,
     UpdateTaskRequest,
 )
-from .presence import EpisodeLockedError
-from .router_common import _raise_episode_locked_http_error, get_actor_id
+from .router_common import _raise_edit_conflict_http_error, get_actor_id
 from .services import (
     DEFAULT_EPISODE_PAGE_LIMIT,
     MAX_EPISODE_PAGE_LIMIT,
@@ -181,14 +180,12 @@ def post_merge_episodes(
             db,
             actor_id,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.post("/datasets/{dataset_id}/episodes/bulk-delete", response_model=EditMutationResult)
@@ -209,14 +206,12 @@ def post_bulk_delete_episodes(
             editor_user_id=auth_ctx.user.id,
             session=db,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.post("/datasets/{dataset_id}/undo", response_model=EditMutationResult)
@@ -240,14 +235,12 @@ def post_undo_edit(
             db,
             actor_id,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.post("/datasets/{dataset_id}/redo", response_model=EditMutationResult)
@@ -271,14 +264,12 @@ def post_redo_edit(
             db,
             actor_id,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.post("/datasets/{dataset_id}/history/skip", response_model=EditHistoryState)
@@ -372,20 +363,18 @@ def patch_trim_episode(
             db,
             actor_id,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.post("/episodes/{episode_id}/trim/reset", response_model=EditMutationResult)
 def post_reset_trim_episode(
     episode_id: str,
-    expected_version: int | None = Query(default=None, ge=1),
+    expected_version: int = Query(..., ge=1),
     auth_ctx: AuthorizedEpisodeContext = Depends(require_episode_permission("can_edit")),
     actor_id: str = Depends(get_actor_id),
     db: Session = Depends(get_db),
@@ -403,14 +392,12 @@ def post_reset_trim_episode(
             db,
             actor_id,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.patch("/episodes/{episode_id}/task", response_model=EditMutationResult)
@@ -435,14 +422,12 @@ def patch_update_episode_task(
             db,
             actor_id,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.post("/episodes/{episode_id}/split", response_model=EditMutationResult)
@@ -467,14 +452,12 @@ def post_split_episode(
             db,
             actor_id,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.patch("/episodes/{episode_id}/clips/reorder", response_model=EditMutationResult)
@@ -499,14 +482,12 @@ def patch_reorder_episode_clips(
             db,
             actor_id,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.post("/episodes/{episode_id}/clips/unmerge", response_model=EditMutationResult)
@@ -531,20 +512,18 @@ def post_unmerge_clip(
             db,
             actor_id,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
     except EditNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except EditValidationError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
 
 
 @router.delete("/episodes/{episode_id}", response_model=EpisodeStatusResult)
 def delete_episode(
     episode_id: str,
-    expected_version: int | None = Query(default=None, ge=1),
+    expected_version: int = Query(..., ge=1),
     auth_ctx: AuthorizedEpisodeContext = Depends(require_episode_permission("can_edit")),
     actor_id: str = Depends(get_actor_id),
     db: Session = Depends(get_db),
@@ -559,10 +538,10 @@ def delete_episode(
             editor_user_id=auth_ctx.user.id,
             session=db,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
+    except EditValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
     if result is None:
         raise HTTPException(status_code=404, detail=f"Episode '{episode_id}' not found")
     return result
@@ -571,7 +550,7 @@ def delete_episode(
 @router.post("/episodes/{episode_id}/restore", response_model=EpisodeStatusResult)
 def restore_episode(
     episode_id: str,
-    expected_version: int | None = Query(default=None, ge=1),
+    expected_version: int = Query(..., ge=1),
     auth_ctx: AuthorizedEpisodeContext = Depends(require_episode_permission("can_edit")),
     actor_id: str = Depends(get_actor_id),
     db: Session = Depends(get_db),
@@ -586,10 +565,10 @@ def restore_episode(
             editor_user_id=auth_ctx.user.id,
             session=db,
         )
-    except EpisodeLockedError as exc:
-        _raise_episode_locked_http_error(exc)
+    except EditValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except EditConflictError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
+        _raise_edit_conflict_http_error(exc)
     if result is None:
         raise HTTPException(status_code=404, detail=f"Episode '{episode_id}' not found")
     return result

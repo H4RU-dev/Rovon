@@ -99,7 +99,6 @@ export interface TeamRecord {
   name: string;
   is_personal: boolean;
   is_default: boolean;
-  episode_auto_lock: boolean;
   created_at: string;
   updated_at: string;
   members: TeamMemberSummary[];
@@ -122,12 +121,13 @@ export interface TeamStorageCounters {
 
 export interface MockApiOptions {
   initialUser?: "alice01" | "bob01" | null;
-  initialAutoLockTeamIds?: string[];
   initialPresence?: PresenceParticipant[];
   simulateTaskConflictOnFirstSave?: {
     episodeId: string;
     serverTask: string;
     updatedByUser: EpisodeEditorSummary;
+    reason?: "field_conflict" | "deleted" | "structure_changed";
+    serverDeleted?: boolean;
   };
 }
 

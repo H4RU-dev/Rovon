@@ -51,19 +51,19 @@ export function DatasetsTable({
 
   const renderSortIcon = (column: DatasetSortColumn) => {
     if (sortCol !== column) {
-      return <ArrowUpDown className="h-3 w-3 text-zinc-300 dark:text-neutral-600" strokeWidth={1.75} />;
+      return <ArrowUpDown className="h-3 w-3 text-neutral-400 dark:text-neutral-600" strokeWidth={1.75} />;
     }
     return sortDir === "asc" ? (
-      <ArrowUp className="h-3 w-3 text-blue-600 dark:text-blue-400" strokeWidth={1.75} />
+      <ArrowUp className="h-3 w-3 text-[#0a4c95] dark:text-blue-400" strokeWidth={1.75} />
     ) : (
-      <ArrowDown className="h-3 w-3 text-blue-600 dark:text-blue-400" strokeWidth={1.75} />
+      <ArrowDown className="h-3 w-3 text-[#0a4c95] dark:text-blue-400" strokeWidth={1.75} />
     );
   };
 
   if (isLoading) {
     return (
-      <div className="flex h-48 items-center justify-center gap-2 text-xs text-zinc-500 dark:text-neutral-400">
-        <Loader2 className="h-4 w-4 animate-spin text-zinc-400 dark:text-neutral-500" strokeWidth={1.75} />
+      <div className="flex h-48 items-center justify-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
+        <Loader2 className="h-4 w-4 animate-spin text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
         <span>Loading...</span>
       </div>
     );
@@ -72,19 +72,17 @@ export function DatasetsTable({
   if (datasets.length === 0) {
     return (
       <div className="flex h-64 flex-col items-center justify-center px-6 text-center">
-        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 dark:border-neutral-800 dark:bg-neutral-900">
-          <Database className="h-4 w-4 text-zinc-400 dark:text-neutral-500" strokeWidth={1.75} />
-        </div>
-        <p className="text-sm font-medium text-zinc-900 dark:text-neutral-100">{h.emptyTitle}</p>
-        <p className="mt-1 max-w-md text-xs text-zinc-500 dark:text-neutral-400">{h.emptyDescription}</p>
+        <Database className="mb-3 h-6 w-6 text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
+        <p className="text-sm font-semibold text-neutral-950 dark:text-neutral-100">{h.emptyTitle}</p>
+        <p className="mt-1 max-w-md text-sm text-neutral-600 dark:text-neutral-400">{h.emptyDescription}</p>
         {canImport && (
           <Button
             type="button"
             size="sm"
             onClick={onOpenImport}
-            className="mt-4 h-8 gap-1.5 rounded-md bg-blue-600 px-3 text-xs font-medium text-white hover:bg-blue-700 dark:hover:bg-blue-500"
+            className="mt-4 h-8 gap-1.5 rounded bg-[#0a4c95] px-3.5 text-sm font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
           >
-            <FolderInput className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <FolderInput className="h-4 w-4" strokeWidth={1.75} />
             <span>{h.importButton}</span>
           </Button>
         )}
@@ -95,8 +93,8 @@ export function DatasetsTable({
   if (filteredAndSorted.length === 0) {
     return (
       <div className="flex h-48 flex-col items-center justify-center px-6 text-center">
-        <p className="text-sm font-medium text-zinc-900 dark:text-neutral-100">{h.noMatchTitle}</p>
-        <p className="mt-1 text-xs text-zinc-500 dark:text-neutral-400">{h.noMatchDescription}</p>
+        <p className="text-sm font-semibold text-neutral-950 dark:text-neutral-100">{h.noMatchTitle}</p>
+        <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{h.noMatchDescription}</p>
       </div>
     );
   }

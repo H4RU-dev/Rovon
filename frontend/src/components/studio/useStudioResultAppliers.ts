@@ -33,6 +33,8 @@ interface UseStudioResultAppliersParams {
   setCommittedMediaDetail: React.Dispatch<React.SetStateAction<EpisodeDetail | null>>;
   setHistoryState: React.Dispatch<React.SetStateAction<EditHistoryState | null>>;
   setRemoteUpdatedNotice: React.Dispatch<React.SetStateAction<boolean>>;
+  setAutoMergedNotice: React.Dispatch<React.SetStateAction<boolean>>;
+  setDraftSyncRevision: React.Dispatch<React.SetStateAction<number>>;
   setActiveEpisodeCount: React.Dispatch<React.SetStateAction<number>>;
   setDeletedEpisodeCount: React.Dispatch<React.SetStateAction<number>>;
   setTotalMatchingCount: React.Dispatch<React.SetStateAction<number>>;
@@ -55,6 +57,8 @@ export function useStudioResultAppliers({
   setCommittedMediaDetail,
   setHistoryState,
   setRemoteUpdatedNotice,
+  setAutoMergedNotice,
+  setDraftSyncRevision,
   setActiveEpisodeCount,
   setDeletedEpisodeCount,
   setTotalMatchingCount,
@@ -78,11 +82,20 @@ export function useStudioResultAppliers({
       if (!detail) return;
 
       episodeDetailCacheRef.current.set(detail.id, detail);
+      const updatedVersions = result.updated_versions ?? {};
       setAllEpisodes((prev) =>
-        prev.map((ep) => (ep.id === detail.id ? detailToEpisodeSummary(detail) : ep)),
+        prev.map((ep) => {
+          if (ep.id === detail.id) {
+            return detailToEpisodeSummary(detail);
+          }
+          const nextVer = updatedVersions[ep.id];
+          return nextVer !== undefined ? { ...ep, version: nextVer } : ep;
+        }),
       );
       episodeDetailRef.current = detail;
       setRemoteUpdatedNotice(false);
+      setAutoMergedNotice(Boolean(result.auto_merged));
+      setDraftSyncRevision((prev) => prev + 1);
       setEpisodeDetail(detail);
       setCommittedMediaDetail(detail);
       playbackStore.setEpisode(detail, {
@@ -100,7 +113,9 @@ export function useStudioResultAppliers({
       playbackStore,
       scanRevisionRef,
       setAllEpisodes,
+      setAutoMergedNotice,
       setCommittedMediaDetail,
+      setDraftSyncRevision,
       setEpisodeDetail,
       setHistoryState,
       setRemoteUpdatedNotice,
@@ -122,6 +137,8 @@ export function useStudioResultAppliers({
         selectedEpisodeIdRef.current = resolvedDetail.id;
         episodeDetailRef.current = resolvedDetail;
         setRemoteUpdatedNotice(false);
+        setAutoMergedNotice(Boolean(result.auto_merged));
+        setDraftSyncRevision((prev) => prev + 1);
         setSelectedEpisodeId(resolvedDetail.id);
         setEpisodeDetail(resolvedDetail);
         setCommittedMediaDetail(resolvedDetail);
@@ -130,6 +147,15 @@ export function useStudioResultAppliers({
           suppressAutoPlay: options.pauseAtStart,
           cacheVersion: scanRevisionRef.current,
         });
+      }
+
+      if (result.updated_versions) {
+        const updatedVersions = result.updated_versions;
+        setAllEpisodes((prev) =>
+          prev.map((ep) =>
+            updatedVersions[ep.id] !== undefined ? { ...ep, version: updatedVersions[ep.id] } : ep,
+          ),
+        );
       }
 
       void silentlySyncDatasetWindow(result.dataset_id, nextId || undefined);
@@ -141,7 +167,10 @@ export function useStudioResultAppliers({
       playbackStore,
       scanRevisionRef,
       selectedEpisodeIdRef,
+      setAllEpisodes,
+      setAutoMergedNotice,
       setCommittedMediaDetail,
+      setDraftSyncRevision,
       setEpisodeDetail,
       setHistoryState,
       setRemoteUpdatedNotice,

@@ -24,8 +24,8 @@ function makeRemoteParticipant(
   };
 }
 
-test.describe("Collaboration presence, team auto-lock, and conflict resolution", () => {
-  test("shows team auto-lock only on shared teams, dataset active avatars, and Studio presence", async ({
+test.describe("Collaboration soft presence and conflict resolution", () => {
+  test("shows dataset active avatars, Studio soft presence, and Updated by without Auto-Lock", async ({
     page,
   }) => {
     await installMockRovonApi(page, {
@@ -40,19 +40,10 @@ test.describe("Collaboration presence, team auto-lock, and conflict resolution",
       ],
     });
 
-    // Personal team hides Auto-Lock section in General tab.
-    await page.goto("/teams/team-personal-alice");
-    await page.getByRole("tab", { name: "General" }).click();
-    await expect(page.getByText("エピソード自動ロック")).toHaveCount(0);
-
-    // Shared team shows Auto-Lock toggle and persists ON.
+    // Shared team General tab no longer exposes legacy Auto-Lock setting.
     await page.goto("/teams/team-shared-lab");
     await page.getByRole("tab", { name: "General" }).click();
-    await expect(page.getByText("エピソード自動ロック")).toBeVisible();
-    const autoLockSwitch = page.getByRole("switch").first();
-    await expect(autoLockSwitch).toHaveAttribute("aria-checked", "false");
-    await autoLockSwitch.click();
-    await expect(page.getByText("自動ロック ON")).toBeVisible();
+    await expect(page.getByText("エピソード自動ロック")).toHaveCount(0);
 
     // Datasets list for shared team shows active collaborator avatar.
     await page.goto("/datasets");
@@ -63,10 +54,11 @@ test.describe("Collaboration presence, team auto-lock, and conflict resolution",
 
     await page.goto("/datasets/ds-shared");
 
-    // Header collaborators popover opens, shows Bob, and jumps to episode #01 on click.
+    // Header collaborators popover opens, shows Soft Presence badge and Bob, and jumps to episode #01 on click.
     const collabTrigger = page.getByRole("button", { name: "アクティブなメンバー" });
     await expect(collabTrigger).toBeVisible();
     await collabTrigger.click();
+    await expect(page.getByText("ソフトプレゼンス")).toBeVisible();
     await expect(page.getByText("Bob Viewer")).toBeVisible();
     await expect(page.getByText("@bob01")).toBeVisible();
     await page.getByRole("button", { name: "#01", exact: true }).click();
@@ -163,37 +155,15 @@ test.describe("Collaboration presence, team auto-lock, and conflict resolution",
     await expect(page.getByText("Ellen Editor")).toBeVisible();
   });
 
-  test("enforces auto-lock with Admin force-release and opens 409 conflict diff modal in soft mode", async ({
+  test("opens 409 diff modal for field conflict (with Overwrite) and disables Overwrite on deleted conflict", async ({
     page,
   }) => {
-    // Part A: Auto-Lock ON -> Bob holds lock on ep-0 -> Alice sees lock banner and force-unlocks.
-    await installMockRovonApi(page, {
-      initialAutoLockTeamIds: ["team-shared-lab"],
-      initialPresence: [
-        makeRemoteParticipant({
-          dataset_id: "ds-shared",
-          episode_id: "ds-shared-ep-0",
-          episode_index: 0,
-          can_edit: true,
-          mode: "editing",
-          has_lock: true,
-        }),
-      ],
-    });
-
-    await page.goto("/datasets/ds-shared");
-    await page.getByRole("button", { name: "Toggle right panel" }).click();
-    await expect(page.getByText(/Bob Viewer \(@bob01\) が編集中/)).toBeVisible();
-    await page.getByRole("button", { name: "強制解除" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "強制解除" }).click();
-    await expect(page.getByText(/Bob Viewer \(@bob01\) が編集中/)).toHaveCount(0);
-
-    // Part B: Soft Mode -> 409 Conflict opens diff modal and supports Overwrite with mine.
-    await page.unrouteAll({ behavior: "ignoreErrors" });
+    // Part A: same-field 409 allows Overwrite with mine.
     await installMockRovonApi(page, {
       simulateTaskConflictOnFirstSave: {
         episodeId: "ds-shared-ep-0",
         serverTask: "Remote server task",
+        reason: "field_conflict",
         updatedByUser: {
           user_id: MOCK_USERS.bob01.id,
           username: MOCK_USERS.bob01.username,
@@ -219,5 +189,37 @@ test.describe("Collaboration presence, team auto-lock, and conflict resolution",
     await conflictDialog.getByRole("button", { name: "自分の変更で上書き" }).click();
     await expect(conflictDialog).toHaveCount(0);
     await expect(taskInput).toHaveValue("My local conflicting task");
+
+    // Part B: deleted 409 disables Overwrite and explains why.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await installMockRovonApi(page, {
+      simulateTaskConflictOnFirstSave: {
+        episodeId: "ds-shared-ep-0",
+        serverTask: "Pick and place",
+        reason: "deleted",
+        serverDeleted: true,
+        updatedByUser: {
+          user_id: MOCK_USERS.bob01.id,
+          username: MOCK_USERS.bob01.username,
+          display_name: MOCK_USERS.bob01.display_name,
+          avatar_url: null,
+        },
+      },
+    });
+
+    await page.goto("/datasets/ds-shared");
+    await page.getByRole("button", { name: "Toggle right panel" }).click();
+    await page.getByRole("tab", { name: "Edit" }).click();
+    await page.getByPlaceholder("Enter task instruction...").fill("Edit on deleted episode");
+    await page.getByRole("button", { name: "Save Task" }).click();
+
+    const deletedDialog = page.getByRole("alertdialog");
+    await expect(deletedDialog).toBeVisible();
+    await expect(
+      deletedDialog.getByText(/他メンバーによって削除または復元されたため保存できません/),
+    ).toBeVisible();
+    await expect(deletedDialog.getByRole("button", { name: "自分の変更で上書き" })).toHaveCount(0);
+    await deletedDialog.getByRole("button", { name: "最新状態を採用" }).click();
+    await expect(deletedDialog).toHaveCount(0);
   });
 });

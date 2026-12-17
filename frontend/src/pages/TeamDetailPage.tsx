@@ -21,7 +21,6 @@ import {
   transferTeamOwnership,
   updateTeam,
   updateTeamMember,
-  updateTeamSettings,
 } from "@/lib/api";
 import { formatMessage, useLocale } from "@/lib/i18n";
 import type {
@@ -88,8 +87,8 @@ export default function TeamDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center gap-2 text-xs text-zinc-500 dark:text-neutral-400">
-        <Loader2 className="h-4 w-4 animate-spin text-zinc-400 dark:text-neutral-500" strokeWidth={1.75} />
+      <div className="flex h-64 items-center justify-center gap-2 text-sm text-neutral-500 dark:text-neutral-400">
+        <Loader2 className="h-4 w-4 animate-spin text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
         <span>Loading...</span>
       </div>
     );
@@ -98,10 +97,8 @@ export default function TeamDetailPage() {
   if (!detail || !authSession) {
     return (
       <div className="flex h-64 flex-col items-center justify-center px-6 text-center">
-        <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 bg-zinc-50 dark:border-neutral-800 dark:bg-neutral-900">
-          <Users className="h-4 w-4 text-zinc-400 dark:text-neutral-500" strokeWidth={1.75} />
-        </div>
-        <p className="text-sm font-medium text-zinc-900 dark:text-neutral-100">
+        <Users className="mb-3 h-6 w-6 text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
+        <p className="text-sm font-semibold text-neutral-950 dark:text-neutral-100">
           {messages.teamsPage.notFound}
         </p>
         {errorMessage && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errorMessage}</p>}
@@ -120,7 +117,7 @@ export default function TeamDetailPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="truncate text-2xl font-bold tracking-tight text-neutral-950 dark:text-neutral-50">
+              <h1 className="truncate text-2xl font-semibold tracking-tight text-neutral-950 dark:text-neutral-50">
                 {team.name}
               </h1>
               {team.is_personal && (
@@ -146,11 +143,9 @@ export default function TeamDetailPage() {
                 {team.my_role}
               </Badge>
             </div>
-            <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-xs font-medium text-neutral-600 tabular-nums dark:text-neutral-400">
+            <div className="mt-1.5 flex flex-wrap items-center gap-4 font-mono text-xs font-medium text-neutral-600 tabular-nums dark:text-neutral-400">
               <span>{members.length} members</span>
-              <span className="text-neutral-300 dark:text-neutral-700">·</span>
               <span>{datasets.length} datasets</span>
-              <span className="text-neutral-300 dark:text-neutral-700">·</span>
               <span className="truncate text-neutral-500 dark:text-neutral-500">{team.id}</span>
             </div>
           </div>
@@ -200,7 +195,7 @@ export default function TeamDetailPage() {
           </TabsList>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6 [scrollbar-gutter:stable] sm:px-8">
           <TabsContent value="members" className="mt-0">
             <TeamMembersTab
               team={team}
@@ -271,12 +266,6 @@ export default function TeamDetailPage() {
               onRenameTeam={async (newName) => {
                 await runMutation(async () => {
                   await updateTeam(team.id, newName);
-                  await Promise.all([loadTeamData(), refreshTeams(team.id)]);
-                });
-              }}
-              onUpdateAutoLock={async (enabled) => {
-                await runMutation(async () => {
-                  await updateTeamSettings(team.id, { episode_auto_lock: enabled });
                   await Promise.all([loadTeamData(), refreshTeams(team.id)]);
                 });
               }}

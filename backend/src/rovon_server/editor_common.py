@@ -5,13 +5,14 @@ from __future__ import annotations
 import uuid
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .database import CuratedEpisode
+from .models import EditConflictReason
 from .order_key import key_between
 
 MAX_HISTORY_GENERATIONS = 30
@@ -33,6 +34,15 @@ class EditValidationError(ValueError):
 
 class EditConflictError(RuntimeError):
     """Raised when an operation or Undo/Redo conflicts with another edit."""
+
+    def __init__(
+        self,
+        message: str,
+        *,
+        reason: EditConflictReason = "field_conflict",
+    ) -> None:
+        super().__init__(message)
+        self.reason: EditConflictReason = reason
 
 
 def normalize_actor_id(actor_id: str | None) -> str:
@@ -150,6 +160,98 @@ def normalize_expected_versions(
     return normalized
 
 
+def require_expected_versions(
+    episode_uuids: Sequence[uuid.UUID],
+    expected_versions: Mapping[str, int] | None,
+) -> dict[uuid.UUID, int]:
+    """Require a valid expected version >= 1 for every target curated episode ID."""
+    normalized = normalize_expected_versions(expected_versions)
+    if normalized is None:
+        raise EditValidationError("expected_versions is required for every target episode.")
+    resolved: dict[uuid.UUID, int] = {}
+    for ep_uuid in episode_uuids:
+        ver = normalized.get(str(ep_uuid))
+        if ver is None:
+            raise EditValidationError(
+                f"Expected version is required for episode '{ep_uuid}'."
+            )
+        resolved[ep_uuid] = ver
+    return resolved
+
+
+OpConcurrencyScope = Literal["task", "clips", "deleted", "structure"]
+
+
+def resolve_optimistic_concurrency(
+    ce: CuratedEpisode,
+    expected_version: int,
+    op_scope: OpConcurrencyScope,
+) -> bool:
+    """Validate optimistic lock and return True when a safe 3-way auto-merge can proceed.
+
+    Only independent ``task`` and ``clips`` updates on a live, structurally unchanged episode
+    may auto-merge. Any overlap with deletion/restoration or Split/Merge/Unmerge raises a
+    typed ``EditConflictError`` with a specific conflict reason.
+    """
+    if int(expected_version) < 1:
+        raise EditValidationError("Expected version must be >= 1.")
+
+    current_version = int(ce.version)
+    if int(expected_version) == current_version:
+        return False
+
+    if int(expected_version) > current_version:
+        raise EditConflictError(
+            f"Episode '{ce.id}' version mismatch "
+            f"(expected version {expected_version}, current version {current_version}).",
+            reason="field_conflict",
+        )
+
+    if int(ce.structure_updated_version) > int(expected_version):
+        raise EditConflictError(
+            f"Episode '{ce.id}' was split or merged by another editor "
+            f"(expected version {expected_version}, current version {current_version}).",
+            reason="structure_changed",
+        )
+
+    if int(ce.deleted_updated_version) > int(expected_version):
+        raise EditConflictError(
+            f"Episode '{ce.id}' was deleted or restored by another editor "
+            f"(expected version {expected_version}, current version {current_version}).",
+            reason="deleted",
+        )
+
+    if op_scope == "structure":
+        raise EditConflictError(
+            f"Episode '{ce.id}' was modified by another editor before structural change "
+            f"(expected version {expected_version}, current version {current_version}).",
+            reason="structure_changed",
+        )
+
+    if op_scope == "deleted":
+        raise EditConflictError(
+            f"Episode '{ce.id}' was modified by another editor before status change "
+            f"(expected version {expected_version}, current version {current_version}).",
+            reason="deleted",
+        )
+
+    if op_scope == "task" and int(ce.task_updated_version) > int(expected_version):
+        raise EditConflictError(
+            f"Episode '{ce.id}' task was modified by another editor "
+            f"(expected version {expected_version}, current version {current_version}).",
+            reason="field_conflict",
+        )
+
+    if op_scope == "clips" and int(ce.clips_updated_version) > int(expected_version):
+        raise EditConflictError(
+            f"Episode '{ce.id}' clips were modified by another editor "
+            f"(expected version {expected_version}, current version {current_version}).",
+            reason="field_conflict",
+        )
+
+    return True
+
+
 def _lock_dataset_episodes(
     db: Session,
     dataset_id: str,
@@ -193,6 +295,7 @@ def _serialize_curated_row(row: CuratedEpisode) -> dict[str, Any]:
         "task_text": str(row.task_text),
         "clips": _normalize_clips(row.clips),
         "is_deleted": bool(row.is_deleted),
+        "structure_updated_version": int(row.structure_updated_version),
     }
 
 
