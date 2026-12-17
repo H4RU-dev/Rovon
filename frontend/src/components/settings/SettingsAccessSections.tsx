@@ -1,5 +1,4 @@
 import { LogOut, MonitorSmartphone } from "lucide-react";
-import { UnimplementedBadge } from "@/components/UnimplementedBadge";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
 import type { AuthSession } from "@/types/rovon";
@@ -97,11 +96,6 @@ export function SettingsSessionsSection({
             </tr>
           </tbody>
         </table>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 rounded border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs text-neutral-600 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
-        <UnimplementedBadge compact />
-        <span>{s.unimplementedNotice}</span>
       </div>
     </div>
   );

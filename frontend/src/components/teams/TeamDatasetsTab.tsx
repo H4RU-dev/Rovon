@@ -5,7 +5,6 @@ import { TeamDatasetsBulkBar } from "@/components/teams/TeamDatasetsBulkBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { UnimplementedBadge } from "@/components/UnimplementedBadge";
 import { useLocale } from "@/lib/i18n";
 import type {
   DatasetSummary,
@@ -173,18 +172,6 @@ export function TeamDatasetsTab({
                   </th>
                 )}
                 <th className="px-4 py-3">{td.colDataset}</th>
-                <th className="px-3 py-3 text-right">
-                  <span className="inline-flex items-center justify-end gap-1.5">
-                    <span>{td.colDiskSize}</span>
-                    <UnimplementedBadge compact className="normal-case tracking-normal" />
-                  </span>
-                </th>
-                <th className="px-3 py-3">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span>{td.colSource}</span>
-                    <UnimplementedBadge compact className="normal-case tracking-normal" />
-                  </span>
-                </th>
                 <th className="px-3 py-3">{td.colReviewStatus}</th>
                 <th className="px-3 py-3">{td.colCreator}</th>
                 <th className="px-4 py-3 text-right">{td.colActions}</th>
@@ -227,19 +214,6 @@ export function TeamDatasetsTab({
                         {ds.active_episodes.toLocaleString()} ep ·{" "}
                         {ds.total_frames.toLocaleString()} frames · {ds.fps} fps
                       </div>
-                    </td>
-
-                    <td className="px-3 py-3.5 text-right font-mono text-[13px] text-neutral-500 tabular-nums dark:text-neutral-400">
-                      —
-                    </td>
-
-                    <td className="px-3 py-3.5">
-                      <Badge
-                        variant="outline"
-                        className="rounded border-neutral-300 bg-neutral-50 px-2 py-0.5 font-mono text-xs font-medium text-neutral-700 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
-                      >
-                        ZIP / Local
-                      </Badge>
                     </td>
 
                     <td className="px-3 py-3.5">
