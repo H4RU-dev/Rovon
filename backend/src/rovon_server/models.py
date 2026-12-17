@@ -1001,3 +1001,55 @@ class SkipHistoryConflictRequest(BaseModel):
     """Request to discard the top conflicting Undo or Redo operation for the caller."""
 
     direction: Literal["undo", "redo"]
+
+
+TeamAuditCategory = Literal["member", "dataset", "team"]
+
+TeamAuditAction = Literal[
+    "dataset.moved",
+    "dataset.deleted",
+    "member.added",
+    "member.role_updated",
+    "member.removed",
+    "team.renamed",
+    "team.settings_updated",
+    "team.ownership_transferred",
+]
+
+TeamAuditTargetType = Literal["dataset", "user", "team"]
+
+
+class TeamAuditActor(BaseModel):
+    """Actor metadata for a team audit log entry, preserved across user deletion."""
+
+    user_id: str | None = None
+    username: str | None = None
+    display_name: str | None = None
+    avatar_url: str | None = None
+
+
+class TeamAuditLogEntry(BaseModel):
+    """Single audit log entry returned by the team activity endpoint."""
+
+    id: str
+    team_id: str
+    category: TeamAuditCategory
+    action: TeamAuditAction
+    actor: TeamAuditActor
+    target_type: TeamAuditTargetType
+    target_id: str | None = None
+    target_name: str
+    details: dict[str, object] = Field(default_factory=dict)
+    created_at: str
+
+
+class TeamActivityResponse(BaseModel):
+    """Paginated team audit activity log response."""
+
+    team_id: str
+    items: list[TeamAuditLogEntry] = Field(default_factory=list)
+    total_count: int = Field(ge=0)
+    offset: int = Field(ge=0)
+    limit: int = Field(ge=1)
+    has_more: bool
+    next_cursor: str | None = None

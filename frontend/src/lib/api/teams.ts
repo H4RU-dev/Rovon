@@ -2,6 +2,8 @@ import type {
   AssignableTeamRole,
   DeleteTeamResponse,
   OverridablePermissionKey,
+  TeamActivityQueryParams,
+  TeamActivityResponse,
   TeamDetailResponse,
   TeamMemberSummary,
   TeamSummary,
@@ -85,5 +87,34 @@ export async function transferTeamOwnership(
   return requestJson<TeamDetailResponse>(
     `/api/teams/${encodeURIComponent(teamId)}/transfer-ownership`,
     jsonRequestInit("POST", { target_user_id: targetUserId }),
+  );
+}
+
+export async function fetchTeamActivity(
+  teamId: string,
+  params?: TeamActivityQueryParams,
+  signal?: AbortSignal,
+): Promise<TeamActivityResponse> {
+  const search = new URLSearchParams();
+  if (params?.category) {
+    search.set("category", params.category);
+  }
+  const trimmedQuery = params?.q?.trim();
+  if (trimmedQuery) {
+    search.set("q", trimmedQuery);
+  }
+  if (params?.offset !== undefined) {
+    search.set("offset", String(Math.max(0, params.offset)));
+  }
+  if (params?.limit !== undefined) {
+    search.set("limit", String(Math.max(1, params.limit)));
+  }
+  if (params?.cursor) {
+    search.set("cursor", params.cursor);
+  }
+  const suffix = search.toString();
+  return requestJson<TeamActivityResponse>(
+    `/api/teams/${encodeURIComponent(teamId)}/activity${suffix ? `?${suffix}` : ""}`,
+    { signal },
   );
 }
