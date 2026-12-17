@@ -26,6 +26,7 @@ except ImportError:
     from pg_test_base import PostgreSQLTransactionTestCase, asgi_request
 
 from rovon_server.importer import (
+    STAGING_DIR_PREFIX,
     ZIP_UPLOAD_FILENAME,
     ImportCancelledError,
     create_import_staging_dir,
@@ -482,6 +483,60 @@ class TestDatasetImportEndpoints(PostgreSQLTransactionTestCase):
             },
         )
         self.assertEqual(st_dup, 409)
+        self._assert_no_staging_leftovers()
+
+    def test_local_import_allows_dataset_inside_datasets_dir_but_rejects_root_ancestor_and_staging(
+        self,
+    ) -> None:
+        # 1) A dataset folder placed directly inside datasets_dir (e.g. data/datasets/sample_ds)
+        #    can be imported in both link and copy modes.
+        inside_src = self.datasets_dir / "aloha_static_coffee"
+        _create_sample_dataset_dir(inside_src, total_frames=4)
+
+        st_link, _, link_body = self.request(
+            "POST",
+            "/api/datasets/import-local",
+            json_body={
+                "source_path": str(inside_src),
+                "mode": "link",
+                "dataset_name": "aloha_link",
+            },
+        )
+        self.assertEqual(st_link, 200, link_body)
+
+        st_copy, _, copy_body = self.request(
+            "POST",
+            "/api/datasets/import-local",
+            json_body={
+                "source_path": str(inside_src),
+                "mode": "copy",
+                "dataset_name": "aloha_copy",
+            },
+        )
+        self.assertEqual(st_copy, 200, copy_body)
+
+        # 2) datasets_dir itself, an ancestor of datasets_dir, and staging dirs are still rejected.
+        staging_test_dir = self.datasets_dir / f"{STAGING_DIR_PREFIX}test"
+        staging_copy_dir = staging_test_dir / "copy"
+        _create_sample_dataset_dir(staging_copy_dir, total_frames=2)
+        try:
+            for bad_path in (
+                self.datasets_dir,
+                self.datasets_dir.parent,
+                staging_copy_dir,
+            ):
+                st_bad, _, _ = self.request(
+                    "POST",
+                    "/api/datasets/import-local",
+                    json_body={
+                        "source_path": str(bad_path),
+                        "mode": "link",
+                        "dataset_name": f"bad_{uuid.uuid4().hex[:6]}",
+                    },
+                )
+                self.assertEqual(st_bad, 400, f"Expected 400 for {bad_path}")
+        finally:
+            shutil.rmtree(staging_test_dir, ignore_errors=True)
         self._assert_no_staging_leftovers()
 
 

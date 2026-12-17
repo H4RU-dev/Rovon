@@ -292,12 +292,26 @@ def prepare_local_dataset_import(
 
     if (
         resolved_source == target_datasets_dir
-        or resolved_source.is_relative_to(target_datasets_dir)
         or target_datasets_dir.is_relative_to(resolved_source)
     ):
         raise ImportValidationError(
-            "Source directory cannot be inside or an ancestor of the Rovon datasets directory."
+            "Source directory cannot be the Rovon datasets directory or an ancestor of it."
         )
+    if resolved_source.is_relative_to(target_datasets_dir):
+        rel_parts = resolved_source.relative_to(target_datasets_dir).parts
+        if any(part.startswith(".") for part in rel_parts):
+            raise ImportValidationError(
+                "Source directory cannot be inside a hidden or staging directory under the Rovon datasets directory."
+            )
+        try:
+            uuid.UUID(rel_parts[0])
+            is_team_managed_dir = True
+        except (ValueError, IndexError):
+            is_team_managed_dir = False
+        if is_team_managed_dir:
+            raise ImportValidationError(
+                "Source directory cannot be inside a team-managed Rovon datasets directory."
+            )
 
     final_name = sanitize_dataset_name(
         dataset_name if dataset_name and dataset_name.strip() else resolved_source.name
