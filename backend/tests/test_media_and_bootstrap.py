@@ -88,7 +88,7 @@ class TestMediaAndBootstrap(PostgreSQLTransactionTestCase):
         self.assertEqual(page_q["episodes"][0]["task_summary"], "task_1")
 
         ep1_id = str(page0["episodes"][1]["id"])
-        st_del, _, _ = self.request("DELETE", f"/api/episodes/{ep1_id}")
+        st_del, _, _ = self.request("DELETE", f"/api/episodes/{ep1_id}?expected_version=1")
         self.assertEqual(st_del, 200)
 
         st_act, _, body_act = self.request(
@@ -218,7 +218,7 @@ class TestMediaAndBootstrap(PostgreSQLTransactionTestCase):
             self.request(
                 "PATCH",
                 f"/api/episodes/{ep0_id}/trim",
-                json_body={"start_frame": 4, "end_frame": 15},
+                json_body={"start_frame": 4, "end_frame": 15, "expected_version": 1},
             )[0],
             200,
         )

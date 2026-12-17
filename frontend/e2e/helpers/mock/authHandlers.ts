@@ -51,7 +51,6 @@ export async function handlePublicAuthRoutes(ctx: RouteContext): Promise<boolean
       name: `${newUser.display_name} Personal`,
       is_personal: true,
       is_default: false,
-      episode_auto_lock: false,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
       members: [state.makeMember(newUser, "owner")],

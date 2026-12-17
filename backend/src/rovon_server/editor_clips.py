@@ -13,9 +13,9 @@ from sqlalchemy.orm import Session
 
 from .database import CuratedEpisode, Dataset, session_scope
 from .editor_common import (
+    EditConflictError,
     EditNotFoundError,
     EditValidationError,
-    _assert_expected_version,
     _get_curated_episode_for_update,
     _insert_episode_after,
     _lock_dataset_episodes,
@@ -23,19 +23,19 @@ from .editor_common import (
     _serialize_curated_row,
     compute_total_frames,
     normalize_actor_id,
-    normalize_expected_versions,
     parse_unique_curated_ids,
+    require_expected_versions,
+    resolve_optimistic_concurrency,
 )
 from .history_manager import _record_operation
 from .models import EditMutationResult
-from .presence import assert_episodes_not_locked_by_other
 from .realtime import emit_dataset_event_in_tx
 
 
 def merge_episodes(
     dataset_id: str,
     episode_ids: Sequence[str],
-    expected_versions: Mapping[str, int] | None = None,
+    expected_versions: Mapping[str, int],
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,
@@ -47,7 +47,7 @@ def merge_episodes(
     unique_check = parse_unique_curated_ids(
         episode_ids, duplicate_message="Duplicate episode IDs cannot be merged."
     )
-    normalized_expected = normalize_expected_versions(expected_versions)
+    expected_by_uuid = require_expected_versions(unique_check, expected_versions)
 
     actor = normalize_actor_id(actor_id)
     resolved_editor_id = _resolve_editor_user_id(actor, editor_user_id)
@@ -56,18 +56,9 @@ def merge_episodes(
             raise EditNotFoundError(f"Dataset '{dataset_id}' not found")
 
         rows_by_id = _lock_dataset_episodes(db, dataset_id, unique_check)
-
-        assert_episodes_not_locked_by_other(
-            db,
-            dataset_id=dataset_id,
-            episode_ids=unique_check,
-            actor_id=actor,
-        )
-
         ordered_targets = [rows_by_id[ep_uuid] for ep_uuid in unique_check]
-        if normalized_expected is not None:
-            for target in ordered_targets:
-                _assert_expected_version(target, normalized_expected.get(str(target.id)))
+        for target in ordered_targets:
+            resolve_optimistic_concurrency(target, expected_by_uuid[target.id], "structure")
 
         before_rows = [_serialize_curated_row(target) for target in ordered_targets]
 
@@ -79,6 +70,7 @@ def merge_episodes(
         primary.clips = merged_clips
         primary.frame_count = compute_total_frames(merged_clips)
         primary.version = int(primary.version) + 1
+        primary.structure_updated_version = int(primary.version)
         primary.is_deleted = False
         primary.updated_by = resolved_editor_id
         primary.updated_at = datetime.now(UTC)
@@ -108,6 +100,7 @@ def merge_episodes(
             action_label=action_label,
             affected_episode_ids=affected_all_ids,
             requires_window_sync=True,
+            changed_fields=["structure"],
         )
         return EditMutationResult(
             dataset_id=dataset_id,
@@ -115,13 +108,14 @@ def merge_episodes(
             affected_episode_ids=[str(primary.id)],
             selected_episode_id=str(primary.id),
             history=history,
+            updated_versions={str(primary.id): int(primary.version)},
         )
 
 
 def reorder_episode_clips(
     episode_id: str,
     clip_indices: Sequence[int],
-    expected_version: int | None = None,
+    expected_version: int,
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,
@@ -131,17 +125,21 @@ def reorder_episode_clips(
     resolved_editor_id = _resolve_editor_user_id(actor, editor_user_id)
     with session_scope(session) as db:
         ce = _get_curated_episode_for_update(db, episode_id)
-        assert_episodes_not_locked_by_other(
-            db,
-            dataset_id=ce.dataset_id,
-            episode_ids=[ce.id],
-            actor_id=actor,
-        )
-        _assert_expected_version(ce, expected_version)
+        auto_merged = resolve_optimistic_concurrency(ce, expected_version, "clips")
         clip_count = len(ce.clips)
         if clip_count < 2:
+            if auto_merged:
+                raise EditConflictError(
+                    f"Episode '{ce.id}' clips changed concurrently and cannot be reordered.",
+                    reason="field_conflict",
+                )
             raise EditValidationError("Episode must contain at least 2 clips to reorder.")
         if sorted(clip_indices) != list(range(clip_count)):
+            if auto_merged:
+                raise EditConflictError(
+                    f"Episode '{ce.id}' clips changed concurrently and clip_indices no longer match.",
+                    reason="field_conflict",
+                )
             raise EditValidationError(
                 f"clip_indices must be a permutation of [0..{clip_count - 1}]."
             )
@@ -151,6 +149,7 @@ def reorder_episode_clips(
         ce.clips = reordered
         ce.frame_count = compute_total_frames(reordered)
         ce.version = int(ce.version) + 1
+        ce.clips_updated_version = int(ce.version)
         ce.updated_by = resolved_editor_id
         ce.updated_at = datetime.now(UTC)
         db.flush()
@@ -175,6 +174,7 @@ def reorder_episode_clips(
             action_label=action_label,
             affected_episode_ids=[str(ce.id)],
             requires_window_sync=False,
+            changed_fields=["clips"],
         )
         return EditMutationResult(
             dataset_id=ce.dataset_id,
@@ -182,13 +182,16 @@ def reorder_episode_clips(
             affected_episode_ids=[str(ce.id)],
             selected_episode_id=str(ce.id),
             history=history,
+            auto_merged=auto_merged,
+            merged_fields=["clips"] if auto_merged else [],
+            updated_versions={str(ce.id): int(ce.version)},
         )
 
 
 def unmerge_clip(
     episode_id: str,
     clip_index: int,
-    expected_version: int | None = None,
+    expected_version: int,
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,
@@ -198,13 +201,7 @@ def unmerge_clip(
     resolved_editor_id = _resolve_editor_user_id(actor, editor_user_id)
     with session_scope(session) as db:
         ce = _get_curated_episode_for_update(db, episode_id)
-        assert_episodes_not_locked_by_other(
-            db,
-            dataset_id=ce.dataset_id,
-            episode_ids=[ce.id],
-            actor_id=actor,
-        )
-        _assert_expected_version(ce, expected_version)
+        resolve_optimistic_concurrency(ce, expected_version, "structure")
         clip_count = len(ce.clips)
         if clip_count < 2:
             raise EditValidationError("Episode must contain at least 2 clips to unmerge.")
@@ -219,6 +216,7 @@ def unmerge_clip(
         ce.clips = clips_copy
         ce.frame_count = compute_total_frames(clips_copy)
         ce.version = int(ce.version) + 1
+        ce.structure_updated_version = int(ce.version)
         ce.updated_by = resolved_editor_id
         ce.updated_at = now_dt
         db.flush()
@@ -254,6 +252,7 @@ def unmerge_clip(
             action_label=action_label,
             affected_episode_ids=affected_ids,
             requires_window_sync=True,
+            changed_fields=["structure"],
         )
         return EditMutationResult(
             dataset_id=ce.dataset_id,
@@ -261,4 +260,8 @@ def unmerge_clip(
             affected_episode_ids=affected_ids,
             selected_episode_id=str(ce.id),
             history=history,
+            updated_versions={
+                str(ce.id): int(ce.version),
+                str(new_ep.id): int(new_ep.version),
+            },
         )

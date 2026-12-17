@@ -19,12 +19,12 @@ function Progress({
     >
       <ProgressPrimitive.Track
         data-slot="progress-track"
-        className="relative h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-neutral-800"
+        className="relative h-2 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800"
       >
         <ProgressPrimitive.Indicator
           data-slot="progress-indicator"
           className={cn(
-            "h-full bg-blue-600 transition-[width] duration-150 ease-out",
+            "h-full bg-[#0a4c95] transition-[width] duration-150 ease-out dark:bg-blue-500",
             indicatorClassName
           )}
         />

@@ -1,7 +1,8 @@
-"""PostgreSQL integration tests for episode presence, lease locks, team settings, and history skip."""
+"""PostgreSQL integration tests for soft presence, RBAC SSE updates, and history skip."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import tempfile
@@ -13,17 +14,18 @@ from unittest.mock import patch
 from sqlalchemy import select
 
 from rovon_server.database import EditOperation, EpisodePresence, Team
+from rovon_server.realtime import dataset_event_hub
 from rovon_server.scanner import scan_datasets
 
 try:
-    from .pg_test_base import PostgreSQLTransactionTestCase
+    from .pg_test_base import PostgreSQLTransactionTestCase, asgi_request
     from .test_curation_and_export import TEST_FPS, _create_real_lerobot_dataset
 except ImportError:
-    from pg_test_base import PostgreSQLTransactionTestCase
+    from pg_test_base import PostgreSQLTransactionTestCase, asgi_request
     from test_curation_and_export import TEST_FPS, _create_real_lerobot_dataset
 
 
-class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
+class TestSoftPresence(PostgreSQLTransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tmp_dir = tempfile.TemporaryDirectory(prefix="rovon_pg_presence_")
@@ -166,7 +168,7 @@ class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
         episodes = self._list_episodes()
         ep0_id = str(episodes[0]["id"])
 
-        # Both owner and editor open ep0 in soft mode -> both have mode="editing", no locks.
+        # Both owner and editor open ep0 in soft presence mode -> both have mode="editing", no locks.
         st1, _, b1 = self.request(
             "PUT",
             f"/api/datasets/{self.dataset_id}/presence",
@@ -197,29 +199,46 @@ class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
         self.assertEqual(ep_detail["updated_by_user"]["username"], self.owner_username)
         self.assertIsNotNone(ep_detail["updated_at"])
 
-        # Editor trims ep0 with stale expected_version=1 -> 409 Conflict (not 423).
-        st_stale, _, _ = self.request(
+        # Editor trims ep0 on same version (expected_version=1): independent field auto-merges cleanly (v3)!
+        st_merge_trim, _, body_merge_trim = self.request(
             "PATCH",
             f"/api/episodes/{ep0_id}/trim",
             headers=self._headers(self.editor_cookie, actor_id="e-1"),
             json_body={"start_frame": 1, "end_frame": 10, "expected_version": 1},
         )
-        self.assertEqual(st_stale, 409)
+        self.assertEqual(st_merge_trim, 200)
+        trim_res = json.loads(body_merge_trim)
+        self.assertTrue(trim_res["auto_merged"])
+        self.assertEqual(trim_res["episode_detail"]["version"], 3)
+        self.assertEqual(trim_res["episode_detail"]["task_summary"], "owner updated task")
+        self.assertEqual(trim_res["episode_detail"]["updated_by_user"]["username"], self.editor_username)
 
-        # Editor trims ep0 with current version=2 -> succeeds and updates updated_by_user to editor.
-        st_ed_trim, _, body_ed_trim = self.request(
+        # Owner edits task again on stale version=2 while Owner's task was overwritten? No, v3 updated clips only, so task edit on v2 also auto-merges; same-field trim on v2 -> 409!
+        st_stale_trim, _, body_stale_trim = self.request(
             "PATCH",
             f"/api/episodes/{ep0_id}/trim",
-            headers=self._headers(self.editor_cookie, actor_id="e-1"),
-            json_body={"start_frame": 1, "end_frame": 10, "expected_version": 2},
+            headers=self._headers(actor_id="o-1"),
+            json_body={"start_frame": 2, "end_frame": 8, "expected_version": 2},
         )
-        self.assertEqual(st_ed_trim, 200)
-        self.assertEqual(
-            json.loads(body_ed_trim)["episode_detail"]["updated_by_user"]["username"],
-            self.editor_username,
-        )
+        self.assertEqual(st_stale_trim, 409)
+        self.assertEqual(json.loads(body_stale_trim)["detail"]["reason"], "field_conflict")
 
-        # Owner tries Undo -> 409 Conflict, and EditOperation remains "applied".
+        # Same-field conflicting Undo: Owner modifies task (v3->v4), Editor modifies task (v4->v5), Owner Undo -> 409, then skip clears.
+        st_task2, _, _ = self.request(
+            "PATCH",
+            f"/api/episodes/{ep0_id}/task",
+            headers=self._headers(actor_id="o-1"),
+            json_body={"task_text": "owner second task", "expected_version": 3},
+        )
+        self.assertEqual(st_task2, 200)
+        st_task3, _, _ = self.request(
+            "PATCH",
+            f"/api/episodes/{ep0_id}/task",
+            headers=self._headers(self.editor_cookie, actor_id="e-1"),
+            json_body={"task_text": "editor steals task", "expected_version": 4},
+        )
+        self.assertEqual(st_task3, 200)
+
         st_undo_409, _, _ = self.request(
             "POST",
             f"/api/datasets/{self.dataset_id}/undo",
@@ -227,15 +246,18 @@ class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
         )
         self.assertEqual(st_undo_409, 409)
         op_row = self.db.scalar(
-            select(EditOperation).where(
+            select(EditOperation)
+            .where(
                 EditOperation.dataset_id == self.dataset_id,
                 EditOperation.actor_id == self.scoped_actor_id("o-1"),
             )
+            .order_by(EditOperation.actor_seq.desc())
+            .limit(1)
         )
         assert op_row is not None
         self.assertEqual(op_row.status, "applied")
 
-        # Owner explicitly skips the conflicting undo entry -> history clears cleanly.
+        # Owner explicitly skips the conflicting undo entry -> history advances cleanly.
         st_skip, _, body_skip = self.request(
             "POST",
             f"/api/datasets/{self.dataset_id}/history/skip",
@@ -243,87 +265,35 @@ class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
             json_body={"direction": "undo"},
         )
         self.assertEqual(st_skip, 200)
-        self.assertFalse(json.loads(body_skip)["can_undo"])
-
-    def test_team_settings_rbac_personal_guard_and_env_default(self) -> None:
-        # Locate owner's personal team.
-        st_teams, _, body_teams = self.request("GET", "/api/teams")
-        self.assertEqual(st_teams, 200)
-        teams_list = json.loads(body_teams)
-        personal_team = next(t for t in teams_list if t["is_personal"])
-        self.assertFalse(personal_team["episode_auto_lock"])
-
-        # Personal team rejects auto-lock toggle (400).
-        st_personal, _, _ = self.request(
-            "PATCH",
-            f"/api/teams/{personal_team['id']}/settings",
-            json_body={"episode_auto_lock": True},
+        self.assertTrue(json.loads(body_skip)["can_undo"])
+        st_skip2, _, body_skip2 = self.request(
+            "POST",
+            f"/api/datasets/{self.dataset_id}/history/skip",
+            headers=self._headers(actor_id="o-1"),
+            json_body={"direction": "undo"},
         )
-        self.assertEqual(st_personal, 400)
+        self.assertEqual(st_skip2, 200)
+        self.assertFalse(json.loads(body_skip2)["can_undo"])
 
-        # Editor, Viewer get 403; Outsider gets 404.
-        self.assertEqual(
-            self.request(
-                "PATCH",
-                f"/api/teams/{self.default_team_id}/settings",
-                headers=self.editor_cookie,
-                json_body={"episode_auto_lock": True},
-            )[0],
-            403,
-        )
-        self.assertEqual(
-            self.request(
-                "PATCH",
-                f"/api/teams/{self.default_team_id}/settings",
-                headers=self.viewer_cookie,
-                json_body={"episode_auto_lock": True},
-            )[0],
-            403,
-        )
-        self.assertEqual(
-            self.request(
-                "PATCH",
-                f"/api/teams/{self.default_team_id}/settings",
-                headers=self.outsider_cookie,
-                json_body={"episode_auto_lock": True},
-            )[0],
-            404,
-        )
-
-        # Admin (can_manage_members) can enable auto-lock on shared team.
-        st_admin_on, _, body_admin_on = self.request(
-            "PATCH",
-            f"/api/teams/{self.default_team_id}/settings",
-            headers=self.admin_cookie,
-            json_body={"episode_auto_lock": True},
-        )
-        self.assertEqual(st_admin_on, 200)
-        self.assertTrue(json.loads(body_admin_on)["episode_auto_lock"])
-
-        # Environment variable ROVON_DEFAULT_EPISODE_AUTO_LOCK=true applies to new shared teams only.
-        with patch.dict(os.environ, {"ROVON_DEFAULT_EPISODE_AUTO_LOCK": "true"}):
-            st_create, _, body_create = self.request(
-                "POST",
-                "/api/teams",
-                json_body={"name": f"EnvLockedTeam_{uuid.uuid4().hex[:6]}"},
-            )
-            self.assertEqual(st_create, 201)
-            self.assertTrue(json.loads(body_create)["episode_auto_lock"])
-
-    def test_auto_lock_enforcement_takeover_split_transfer_and_force_release(self) -> None:
+    def test_soft_presence_team_summary_and_removed_legacy_routes(self) -> None:
         episodes = self._list_episodes()
         ep0_id = str(episodes[0]["id"])
-        ep1_id = str(episodes[1]["id"])
 
-        # Enable episode_auto_lock on Default team.
-        st_on, _, _ = self.request(
+        # Removed Auto-Lock endpoints must not be exposed.
+        st_settings, _, _ = self.request(
             "PATCH",
             f"/api/teams/{self.default_team_id}/settings",
             json_body={"episode_auto_lock": True},
         )
-        self.assertEqual(st_on, 200)
+        self.assertIn(st_settings, (404, 405))
 
-        # Viewer opens ep0 -> never acquires lock.
+        st_force, _, _ = self.request(
+            "POST",
+            f"/api/datasets/{self.dataset_id}/episodes/{ep0_id}/lock/force-release",
+        )
+        self.assertIn(st_force, (404, 405))
+
+        # Viewer opens ep0 -> viewing mode, no lock; Editor opens ep0 -> editing mode, no lock.
         st_viewer, _, body_viewer = self.request(
             "PUT",
             f"/api/datasets/{self.dataset_id}/presence",
@@ -334,7 +304,6 @@ class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
         self.assertFalse(json.loads(body_viewer)["self_presence"]["has_lock"])
         self.assertEqual(json.loads(body_viewer)["self_presence"]["mode"], "viewing")
 
-        # Editor opens ep0 -> acquires lock.
         st_ed, _, body_ed = self.request(
             "PUT",
             f"/api/datasets/{self.dataset_id}/presence",
@@ -342,119 +311,8 @@ class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
             json_body={"episode_id": ep0_id},
         )
         self.assertEqual(st_ed, 200)
-        self.assertTrue(json.loads(body_ed)["self_presence"]["has_lock"])
+        self.assertFalse(json.loads(body_ed)["self_presence"]["has_lock"])
         self.assertEqual(json.loads(body_ed)["self_presence"]["mode"], "editing")
-
-        # Owner opens ep0 -> lock denied by Editor.
-        st_owner, _, body_owner = self.request(
-            "PUT",
-            f"/api/datasets/{self.dataset_id}/presence",
-            headers=self._headers(actor_id="o-tab1"),
-            json_body={"episode_id": ep0_id},
-        )
-        self.assertEqual(st_owner, 200)
-        owner_payload = json.loads(body_owner)
-        self.assertFalse(owner_payload["self_presence"]["has_lock"])
-        self.assertEqual(owner_payload["self_presence"]["mode"], "viewing")
-        self.assertIsNotNone(owner_payload["lock_denied_by"])
-        self.assertEqual(owner_payload["lock_denied_by"]["username"], self.editor_username)
-
-        # Owner tries to mutate locked ep0 (trim, task, split, delete, merge) -> 423 Locked!
-        for method, path, body in (
-            ("PATCH", f"/api/episodes/{ep0_id}/trim", {"start_frame": 0, "end_frame": 10}),
-            ("POST", f"/api/episodes/{ep0_id}/trim/reset", None),
-            ("PATCH", f"/api/episodes/{ep0_id}/task", {"task_text": "blocked"}),
-            ("POST", f"/api/episodes/{ep0_id}/split", {"split_at_frame": 5}),
-            ("DELETE", f"/api/episodes/{ep0_id}", None),
-            (
-                "POST",
-                f"/api/datasets/{self.dataset_id}/episodes/merge",
-                {"episode_ids": [ep0_id, ep1_id]},
-            ),
-        ):
-            st_423, _, body_423 = self.request(
-                method,
-                path,
-                headers=self._headers(actor_id="o-tab1"),
-                json_body=body,
-            )
-            self.assertEqual(st_423, 423, f"Expected 423 for {method} {path}, got {st_423}")
-            detail = json.loads(body_423)["detail"]
-            self.assertEqual(detail["code"], "episode_locked")
-            self.assertEqual(detail["locked_by"]["username"], self.editor_username)
-
-        # Editor opens ep0 in a second tab (same user) -> automatic lock takeover!
-        st_ed_tab2, _, body_ed_tab2 = self.request(
-            "PUT",
-            f"/api/datasets/{self.dataset_id}/presence",
-            headers=self._headers(self.editor_cookie, actor_id="e-tab2"),
-            json_body={"episode_id": ep0_id},
-        )
-        self.assertEqual(st_ed_tab2, 200)
-        tab2_payload = json.loads(body_ed_tab2)
-        self.assertTrue(tab2_payload["self_presence"]["has_lock"])
-        old_tab = next(
-            p for p in tab2_payload["participants"] if p["actor_id"].endswith(":e-tab1")
-        )
-        self.assertFalse(old_tab["has_lock"])
-
-        # Editor (e-tab2) splits ep0 -> lock automatically transfers to the newly created second half!
-        st_split, _, body_split = self.request(
-            "POST",
-            f"/api/episodes/{ep0_id}/split",
-            headers=self._headers(self.editor_cookie, actor_id="e-tab2"),
-            json_body={"split_at_frame": 10},
-        )
-        self.assertEqual(st_split, 200)
-        second_ep_id = str(json.loads(body_split)["selected_episode_id"])
-
-        st_pres_after_split, _, body_pres_after_split = self.request(
-            "GET", f"/api/datasets/{self.dataset_id}/presence"
-        )
-        self.assertEqual(st_pres_after_split, 200)
-        tab2_after = next(
-            p
-            for p in json.loads(body_pres_after_split)["participants"]
-            if p["actor_id"].endswith(":e-tab2")
-        )
-        self.assertTrue(tab2_after["has_lock"])
-        self.assertEqual(tab2_after["episode_id"], second_ep_id)
-
-        # Force-release permissions: Editor gets 403, Outsider gets 404, Admin succeeds (200).
-        self.assertEqual(
-            self.request(
-                "POST",
-                f"/api/datasets/{self.dataset_id}/episodes/{second_ep_id}/lock/force-release",
-                headers=self._headers(self.editor_cookie, actor_id="e-tab1"),
-            )[0],
-            403,
-        )
-        self.assertEqual(
-            self.request(
-                "POST",
-                f"/api/datasets/{self.dataset_id}/episodes/{second_ep_id}/lock/force-release",
-                headers=self._headers(self.outsider_cookie, actor_id="x-1"),
-            )[0],
-            404,
-        )
-        st_force, _, body_force = self.request(
-            "POST",
-            f"/api/datasets/{self.dataset_id}/episodes/{second_ep_id}/lock/force-release",
-            headers=self._headers(self.admin_cookie, actor_id="a-1"),
-        )
-        self.assertEqual(st_force, 200)
-        self.assertFalse(any(p["has_lock"] for p in json.loads(body_force)["participants"]))
-
-        # Idle-released viewing mode: request_lock=False does not acquire lock.
-        st_idle, _, body_idle = self.request(
-            "PUT",
-            f"/api/datasets/{self.dataset_id}/presence",
-            headers=self._headers(self.editor_cookie, actor_id="e-tab2"),
-            json_body={"episode_id": second_ep_id, "request_lock": False},
-        )
-        self.assertEqual(st_idle, 200)
-        self.assertFalse(json.loads(body_idle)["self_presence"]["has_lock"])
-        self.assertEqual(json.loads(body_idle)["self_presence"]["mode"], "viewing")
 
         # Team presence summary endpoint & outsider 404 guard.
         st_tp, _, body_tp = self.request("GET", f"/api/teams/{self.default_team_id}/presence")
@@ -472,22 +330,112 @@ class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
             404,
         )
 
-        # Disabling auto-lock clears any remaining locks across the team.
-        self.request(
+    def test_permission_downgrade_updates_presence_and_emits_sse_permissions_changed(self) -> None:
+        ep0_id = str(self._list_episodes()[0]["id"])
+
+        # Editor registers soft presence on ep0.
+        st_ed, _, _ = self.request(
             "PUT",
             f"/api/datasets/{self.dataset_id}/presence",
-            headers=self._headers(actor_id="o-tab1"),
-            json_body={"episode_id": ep0_id, "request_lock": True},
+            headers=self._headers(self.editor_cookie, actor_id="ed-tab"),
+            json_body={"episode_id": ep0_id},
         )
-        st_off, _, body_off = self.request(
-            "PATCH",
-            f"/api/teams/{self.default_team_id}/settings",
-            json_body={"episode_auto_lock": False},
+        self.assertEqual(st_ed, 200)
+
+        # Demote Editor -> Viewer: active presence immediately becomes viewing & SSE receives permissions_changed.
+        async def _observe_demotion() -> tuple[int, bytes]:
+            sse_task = asyncio.create_task(
+                asgi_request(
+                    "GET",
+                    f"/api/datasets/{self.dataset_id}/events?max_events=1&actor_id=ed-tab",
+                    headers=self.editor_cookie,
+                )
+            )
+            for _ in range(50):
+                if dataset_event_hub.subscriber_count(self.dataset_id) >= 1:
+                    break
+                await asyncio.sleep(0.01)
+
+            st_patch, _, _ = await asgi_request(
+                "PATCH",
+                f"/api/teams/{self.default_team_id}/members/{self.editor_id}",
+                headers={**self.auth_headers, "content-type": "application/json"},
+                body=json.dumps({"role": "viewer"}).encode("utf-8"),
+            )
+            self.assertEqual(st_patch, 200)
+            self.db.expire_all()
+            downgraded_row = self.db.scalar(
+                select(EpisodePresence).where(
+                    EpisodePresence.dataset_id == self.dataset_id,
+                    EpisodePresence.actor_id == f"{self.editor_id}:ed-tab",
+                )
+            )
+            assert downgraded_row is not None
+            self.assertFalse(downgraded_row.can_edit)
+            self.assertEqual(downgraded_row.mode, "viewing")
+            # Deliver the queued access_changed + presence_changed notification cleanly inside the same transaction/hub.
+            dataset_event_hub.publish_local({"type": "access_changed", "dataset_id": self.dataset_id})
+            dataset_event_hub.publish_local(
+                {"type": "presence_changed", "dataset_id": self.dataset_id}
+            )
+            return await asyncio.wait_for(sse_task, timeout=3.0)
+
+        st_sse, _, raw_sse = asyncio.run(_observe_demotion())
+        self.assertEqual(st_sse, 200)
+        decoded = raw_sse.decode("utf-8")
+        self.assertIn("event: permissions_changed", decoded)
+        self.assertIn('"can_edit":false', decoded)
+
+        # Register presence again and verify removing member cleans up their active presence immediately.
+        st_ed2, _, _ = self.request(
+            "PUT",
+            f"/api/datasets/{self.dataset_id}/presence",
+            headers=self._headers(self.editor_cookie, actor_id="ed-tab"),
+            json_body={"episode_id": ep0_id},
         )
-        self.assertEqual(st_off, 200)
-        self.assertFalse(json.loads(body_off)["episode_auto_lock"])
-        st_final_pres, _, body_final_pres = self.request(
-            "GET", f"/api/datasets/{self.dataset_id}/presence"
+        self.assertEqual(st_ed2, 200)
+        st_del_mem, _, _ = self.request(
+            "DELETE",
+            f"/api/teams/{self.default_team_id}/members/{self.editor_id}",
         )
-        self.assertEqual(st_final_pres, 200)
-        self.assertFalse(any(p["has_lock"] for p in json.loads(body_final_pres)["participants"]))
+        self.assertEqual(st_del_mem, 200)
+        self.db.expire_all()
+        self.assertIsNone(
+            self.db.scalar(
+                select(EpisodePresence).where(
+                    EpisodePresence.dataset_id == self.dataset_id,
+                    EpisodePresence.actor_id == f"{self.editor_id}:ed-tab",
+                )
+            )
+        )
+
+    def test_sse_hub_has_actor_prevents_aba_presence_removal(self) -> None:
+        ep0_id = str(self._list_episodes()[0]["id"])
+        scoped_actor = f"{self.editor_id}:reconnect-tab"
+
+        async def _verify_aba() -> None:
+            e1 = dataset_event_hub.register(
+                self.dataset_id, user_id=self.editor_id, actor_id=scoped_actor
+            )
+            e2 = dataset_event_hub.register(
+                self.dataset_id, user_id=self.editor_id, actor_id=scoped_actor
+            )
+            try:
+                dataset_event_hub.unregister(self.dataset_id, e1)
+                self.assertTrue(dataset_event_hub.has_actor(self.dataset_id, scoped_actor))
+                dataset_event_hub.unregister(self.dataset_id, e2)
+                self.assertFalse(dataset_event_hub.has_actor(self.dataset_id, scoped_actor))
+            finally:
+                dataset_event_hub.unregister(self.dataset_id, e1)
+                dataset_event_hub.unregister(self.dataset_id, e2)
+
+        asyncio.run(_verify_aba())
+
+        # Also ensure presence stays intact if another connection is active.
+        st_put, _, _ = self.request(
+            "PUT",
+            f"/api/datasets/{self.dataset_id}/presence",
+            headers=self._headers(self.editor_cookie, actor_id="reconnect-tab"),
+            json_body={"episode_id": ep0_id},
+        )
+        self.assertEqual(st_put, 200)

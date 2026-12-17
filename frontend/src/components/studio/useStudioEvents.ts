@@ -1,15 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { fetchEpisodeDetail, getClientActorId, getDatasetEventsUrl } from "@/lib/api";
 import { detailToEpisodeSummary } from "@/lib/clipPlayback";
 import type { LruCache } from "@/lib/lruCache";
 import type { PlaybackStore } from "@/lib/playbackStore";
-import type {
-  DatasetMutationEvent,
-  EpisodeDetail,
-  EpisodeSummary,
-  TeamSettingsChangedEvent,
-  TeamSummary,
-} from "@/types/rovon";
+import type { DatasetMutationEvent, EpisodeDetail, EpisodeSummary } from "@/types/rovon";
+
+export type SseConnectionState = "connected" | "reconnecting";
 
 interface UseStudioEventsParams {
   selectedDatasetId: string;
@@ -22,18 +18,21 @@ interface UseStudioEventsParams {
   episodeDetailCacheRef: React.RefObject<LruCache<string, EpisodeDetail>>;
   playbackStoreRef: React.RefObject<PlaybackStore>;
   refreshPresenceRef: React.RefObject<() => Promise<void>>;
-  setAutoLockFromServerRef: React.RefObject<(enabled: boolean) => void>;
+  hasLocalEditIntentRef: React.RefObject<boolean>;
+  canEditRef: React.RefObject<boolean>;
   loadTeamWorkspace: (teamId?: string, datasetId?: string) => Promise<void>;
   silentlySyncDatasetWindow: (datasetId: string, preferredEpisodeId?: string) => Promise<void>;
   setAllEpisodes: React.Dispatch<React.SetStateAction<EpisodeSummary[]>>;
   setEpisodeDetail: React.Dispatch<React.SetStateAction<EpisodeDetail | null>>;
   setCommittedMediaDetail: React.Dispatch<React.SetStateAction<EpisodeDetail | null>>;
   setRemoteUpdatedNotice: React.Dispatch<React.SetStateAction<boolean>>;
-  setTeams: React.Dispatch<React.SetStateAction<TeamSummary[]>>;
+  setDraftSyncRevision: React.Dispatch<React.SetStateAction<number>>;
+  setSseConnectionState: React.Dispatch<React.SetStateAction<SseConnectionState>>;
 }
 
 /**
- * Subscribe to real-time SSE dataset/presence/team-settings events from PostgreSQL LISTEN/NOTIFY.
+ * Subscribe to real-time SSE dataset/presence/permission events from PostgreSQL LISTEN/NOTIFY.
+ * Callbacks are read through refs so search/filter state changes never tear down SSE or presence.
  */
 export function useStudioEvents({
   selectedDatasetId,
@@ -46,15 +45,34 @@ export function useStudioEvents({
   episodeDetailCacheRef,
   playbackStoreRef,
   refreshPresenceRef,
-  setAutoLockFromServerRef,
+  hasLocalEditIntentRef,
+  canEditRef,
   loadTeamWorkspace,
   silentlySyncDatasetWindow,
   setAllEpisodes,
   setEpisodeDetail,
   setCommittedMediaDetail,
   setRemoteUpdatedNotice,
-  setTeams,
+  setDraftSyncRevision,
+  setSseConnectionState,
 }: UseStudioEventsParams): void {
+  const loadTeamWorkspaceRef = useRef(loadTeamWorkspace);
+  loadTeamWorkspaceRef.current = loadTeamWorkspace;
+  const silentlySyncDatasetWindowRef = useRef(silentlySyncDatasetWindow);
+  silentlySyncDatasetWindowRef.current = silentlySyncDatasetWindow;
+  const setAllEpisodesRef = useRef(setAllEpisodes);
+  setAllEpisodesRef.current = setAllEpisodes;
+  const setEpisodeDetailRef = useRef(setEpisodeDetail);
+  setEpisodeDetailRef.current = setEpisodeDetail;
+  const setCommittedMediaDetailRef = useRef(setCommittedMediaDetail);
+  setCommittedMediaDetailRef.current = setCommittedMediaDetail;
+  const setRemoteUpdatedNoticeRef = useRef(setRemoteUpdatedNotice);
+  setRemoteUpdatedNoticeRef.current = setRemoteUpdatedNotice;
+  const setDraftSyncRevisionRef = useRef(setDraftSyncRevision);
+  setDraftSyncRevisionRef.current = setDraftSyncRevision;
+  const setSseConnectionStateRef = useRef(setSseConnectionState);
+  setSseConnectionStateRef.current = setSseConnectionState;
+
   useEffect(() => {
     if (
       !selectedDatasetId ||
@@ -64,9 +82,67 @@ export function useStudioEvents({
       return;
     }
 
+    let hasOpenedOnce = false;
+    setSseConnectionStateRef.current("connected");
+
     const source = new EventSource(getDatasetEventsUrl(selectedDatasetId), {
       withCredentials: true,
     });
+
+    const syncCleanSelectedEpisode = async (targetEpisodeId: string) => {
+      try {
+        const fresh = await fetchEpisodeDetail(targetEpisodeId, undefined, {
+          includePreview: false,
+        });
+        if (selectedEpisodeIdRef.current !== fresh.id) {
+          return;
+        }
+        episodeDetailCacheRef.current.set(fresh.id, fresh);
+        setAllEpisodesRef.current((prev) =>
+          prev.map((ep) => (ep.id === fresh.id ? detailToEpisodeSummary(fresh) : ep)),
+        );
+        if (hasLocalEditIntentRef.current && canEditRef.current) {
+          setRemoteUpdatedNoticeRef.current(true);
+          return;
+        }
+        episodeDetailRef.current = fresh;
+        setEpisodeDetailRef.current(fresh);
+        setCommittedMediaDetailRef.current(fresh);
+        setRemoteUpdatedNoticeRef.current(false);
+        setDraftSyncRevisionRef.current((prev) => prev + 1);
+        playbackStoreRef.current.setEpisode(fresh, {
+          preservePlayback: true,
+          frameBeforeEdit: playbackStoreRef.current.getLiveFrame(),
+          cacheVersion: scanRevisionRef.current,
+        });
+      } catch {
+        // Ignore transient 404 when a structural mutation removes the episode.
+      }
+    };
+
+    const handleOpen = () => {
+      setSseConnectionStateRef.current("connected");
+      if (!hasOpenedOnce) {
+        hasOpenedOnce = true;
+        return;
+      }
+      // Resync missed events after an SSE reconnection.
+      episodeDetailCacheRef.current.clear();
+      const currentSelectedId = selectedEpisodeIdRef.current;
+      void silentlySyncDatasetWindowRef.current(selectedDatasetId, currentSelectedId || undefined);
+      if (currentSelectedId) {
+        if (hasLocalEditIntentRef.current && canEditRef.current) {
+          setRemoteUpdatedNoticeRef.current(true);
+        } else {
+          void syncCleanSelectedEpisode(currentSelectedId);
+        }
+      }
+      void refreshPresenceRef.current();
+    };
+
+    const handleError = () => {
+      setSseConnectionStateRef.current("reconnecting");
+    };
 
     const handleDatasetMutated = (rawEvent: MessageEvent<string>) => {
       let parsed: DatasetMutationEvent;
@@ -92,9 +168,15 @@ export function useStudioEvents({
       }
 
       const currentSelectedId = selectedEpisodeIdRef.current;
-      if (currentSelectedId && parsed.affected_episode_ids.includes(currentSelectedId)) {
-        setRemoteUpdatedNotice(true);
+      const affectsSelected = Boolean(
+        currentSelectedId && parsed.affected_episode_ids.includes(currentSelectedId),
+      );
+      const keepLocalDrafts = hasLocalEditIntentRef.current && canEditRef.current;
+
+      if (affectsSelected && keepLocalDrafts) {
+        setRemoteUpdatedNoticeRef.current(true);
       }
+
       if (!parsed.requires_window_sync && parsed.affected_episode_ids.length > 0) {
         const loadedSet = new Set(allEpisodesRef.current.map((ep) => ep.id));
         const targetsToFetch = parsed.affected_episode_ids.filter(
@@ -105,18 +187,25 @@ export function useStudioEvents({
             try {
               const fresh = await fetchEpisodeDetail(epId, undefined, { includePreview: false });
               episodeDetailCacheRef.current.set(fresh.id, fresh);
-              setAllEpisodes((prev) =>
+              setAllEpisodesRef.current((prev) =>
                 prev.map((ep) => (ep.id === fresh.id ? detailToEpisodeSummary(fresh) : ep)),
               );
               if (selectedEpisodeIdRef.current === fresh.id) {
-                episodeDetailRef.current = fresh;
-                setEpisodeDetail(fresh);
-                setCommittedMediaDetail(fresh);
-                playbackStoreRef.current.setEpisode(fresh, {
-                  preservePlayback: true,
-                  frameBeforeEdit: playbackStoreRef.current.getLiveFrame(),
-                  cacheVersion: scanRevisionRef.current,
-                });
+                if (hasLocalEditIntentRef.current && canEditRef.current) {
+                  // Keep baseVersion & EpisodeDetail fixed while user has dirty form edits.
+                  setRemoteUpdatedNoticeRef.current(true);
+                } else {
+                  episodeDetailRef.current = fresh;
+                  setEpisodeDetailRef.current(fresh);
+                  setCommittedMediaDetailRef.current(fresh);
+                  setRemoteUpdatedNoticeRef.current(false);
+                  setDraftSyncRevisionRef.current((prev) => prev + 1);
+                  playbackStoreRef.current.setEpisode(fresh, {
+                    preservePlayback: true,
+                    frameBeforeEdit: playbackStoreRef.current.getLiveFrame(),
+                    cacheVersion: scanRevisionRef.current,
+                  });
+                }
               }
             } catch {
               // Ignore transient 404 if a follow-up structural mutation removed this row.
@@ -127,88 +216,56 @@ export function useStudioEvents({
       }
 
       episodeDetailCacheRef.current.clear();
-      void silentlySyncDatasetWindow(selectedDatasetId, currentSelectedId || undefined);
-      if (currentSelectedId && parsed.affected_episode_ids.includes(currentSelectedId)) {
-        void fetchEpisodeDetail(currentSelectedId, undefined, { includePreview: false })
-          .then((fresh) => {
-            if (selectedEpisodeIdRef.current !== fresh.id) {
-              return;
-            }
-            episodeDetailCacheRef.current.set(fresh.id, fresh);
-            episodeDetailRef.current = fresh;
-            setEpisodeDetail(fresh);
-            setCommittedMediaDetail(fresh);
-            playbackStoreRef.current.setEpisode(fresh, {
-              preservePlayback: true,
-              frameBeforeEdit: playbackStoreRef.current.getLiveFrame(),
-              cacheVersion: scanRevisionRef.current,
-            });
-          })
-          .catch(() => {
-            // Selection fallback is handled by silentlySyncDatasetWindow.
-          });
+      void silentlySyncDatasetWindowRef.current(selectedDatasetId, currentSelectedId || undefined);
+      if (affectsSelected && !keepLocalDrafts && currentSelectedId) {
+        void syncCleanSelectedEpisode(currentSelectedId);
       }
     };
 
     const handleAccessRevoked = () => {
       source.close();
-      void loadTeamWorkspace(selectedTeamIdRef.current || undefined);
+      void loadTeamWorkspaceRef.current(selectedTeamIdRef.current || undefined);
     };
 
     const handlePresenceChanged = () => {
       void refreshPresenceRef.current();
     };
 
-    const handleTeamSettingsChanged = (rawEvent: MessageEvent<string>) => {
-      let parsed: TeamSettingsChangedEvent;
-      try {
-        parsed = JSON.parse(rawEvent.data) as TeamSettingsChangedEvent;
-      } catch {
-        return;
-      }
-      if (!parsed || parsed.dataset_id !== selectedDatasetId) {
-        return;
-      }
-      setTeams((prev) =>
-        prev.map((team) =>
-          team.id === parsed.team_id
-            ? { ...team, episode_auto_lock: Boolean(parsed.episode_auto_lock) }
-            : team,
-        ),
+    const handlePermissionsChanged = () => {
+      void loadTeamWorkspaceRef.current(
+        selectedTeamIdRef.current || undefined,
+        selectedDatasetId,
       );
-      setAutoLockFromServerRef.current(Boolean(parsed.episode_auto_lock));
       void refreshPresenceRef.current();
     };
 
+    source.addEventListener("open", handleOpen);
+    source.addEventListener("error", handleError);
     source.addEventListener("dataset_mutated", handleDatasetMutated as EventListener);
     source.addEventListener("access_revoked", handleAccessRevoked as EventListener);
     source.addEventListener("presence_changed", handlePresenceChanged as EventListener);
-    source.addEventListener("team_settings_changed", handleTeamSettingsChanged as EventListener);
+    source.addEventListener("permissions_changed", handlePermissionsChanged as EventListener);
     return () => {
+      source.removeEventListener("open", handleOpen);
+      source.removeEventListener("error", handleError);
       source.removeEventListener("dataset_mutated", handleDatasetMutated as EventListener);
       source.removeEventListener("access_revoked", handleAccessRevoked as EventListener);
       source.removeEventListener("presence_changed", handlePresenceChanged as EventListener);
-      source.removeEventListener("team_settings_changed", handleTeamSettingsChanged as EventListener);
+      source.removeEventListener("permissions_changed", handlePermissionsChanged as EventListener);
       source.close();
     };
   }, [
     allEpisodesRef,
+    canEditRef,
     currentUserId,
     episodeDetailCacheRef,
     episodeDetailRef,
-    loadTeamWorkspace,
+    hasLocalEditIntentRef,
     playbackStoreRef,
     refreshPresenceRef,
     scanRevisionRef,
     selectedDatasetId,
     selectedEpisodeIdRef,
     selectedTeamIdRef,
-    setAllEpisodes,
-    setAutoLockFromServerRef,
-    setCommittedMediaDetail,
-    setEpisodeDetail,
-    setRemoteUpdatedNotice,
-    setTeams,
-    silentlySyncDatasetWindow,
   ]);
 }

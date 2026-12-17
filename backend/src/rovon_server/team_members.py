@@ -17,7 +17,7 @@ from .authorization import (
 )
 from .database import Dataset, Team, TeamMember, User
 from .models import TeamDetailResponse, TeamMemberSummary, TeamSummary
-from .presence import clear_team_locks, is_default_episode_auto_lock_enabled
+from .presence import sync_member_presence_permissions
 from .realtime import emit_access_change_in_tx
 from .team_common import (
     ROLE_SORT_ORDER,
@@ -105,7 +105,7 @@ def create_team(db: Session, user: User, name: str) -> TeamSummary:
         name=name,
         is_personal=False,
         is_default=False,
-        episode_auto_lock=is_default_episode_auto_lock_enabled(),
+        episode_auto_lock=False,
         created_by=user.id,
         created_at=now,
         updated_at=now,
@@ -122,7 +122,10 @@ def create_team(db: Session, user: User, name: str) -> TeamSummary:
     )
     db.add(member)
     db.flush()
-    return build_team_summary(team, member, member_count=1, dataset_count=0)
+    summary = build_team_summary(team, member, member_count=1, dataset_count=0)
+    # Commit before returning so immediate follow-up HTTP requests on the same keep-alive socket see the new team.
+    db.commit()
+    return summary
 
 
 def update_team(db: Session, auth_ctx: AuthorizedTeamContext, name: str) -> TeamSummary:
@@ -134,35 +137,14 @@ def update_team(db: Session, auth_ctx: AuthorizedTeamContext, name: str) -> Team
     auth_ctx.team.updated_at = datetime.now(UTC)
     db.flush()
     member_counts, dataset_counts = load_team_counts(db, [auth_ctx.team.id])
-    return build_team_summary(
+    summary = build_team_summary(
         auth_ctx.team,
         auth_ctx.member,
         member_count=member_counts.get(auth_ctx.team.id, 0),
         dataset_count=dataset_counts.get(auth_ctx.team.id, 0),
     )
-
-
-def update_team_settings(
-    db: Session,
-    auth_ctx: AuthorizedTeamContext,
-    *,
-    episode_auto_lock: bool,
-) -> TeamSummary:
-    """Toggle collaboration settings (such as ``episode_auto_lock``) for a shared team."""
-    if auth_ctx.team.is_personal:
-        raise TeamValidationError("Auto episode lock is not available for Personal teams.")
-
-    auth_ctx.team.episode_auto_lock = bool(episode_auto_lock)
-    auth_ctx.team.updated_at = datetime.now(UTC)
-    db.flush()
-    clear_team_locks(db, team_id=auth_ctx.team.id, episode_auto_lock=bool(episode_auto_lock))
-    member_counts, dataset_counts = load_team_counts(db, [auth_ctx.team.id])
-    return build_team_summary(
-        auth_ctx.team,
-        auth_ctx.member,
-        member_count=member_counts.get(auth_ctx.team.id, 0),
-        dataset_count=dataset_counts.get(auth_ctx.team.id, 0),
-    )
+    db.commit()
+    return summary
 
 
 def delete_team(db: Session, auth_ctx: AuthorizedTeamContext) -> str:
@@ -181,6 +163,7 @@ def delete_team(db: Session, auth_ctx: AuthorizedTeamContext) -> str:
     deleted_id = str(auth_ctx.team.id)
     db.delete(auth_ctx.team)
     db.flush()
+    db.commit()
     return deleted_id
 
 
@@ -292,6 +275,14 @@ def update_team_member(
 
     target_member.role = role
     target_member.permissions_json = validated_custom
+    effective_perms = resolve_member_permissions(role, validated_custom)
+    sync_member_presence_permissions(
+        db,
+        team_id=auth_ctx.team.id,
+        user_id=target_uuid,
+        can_view=bool(effective_perms.can_view),
+        can_edit=bool(effective_perms.can_edit),
+    )
     emit_access_change_in_tx(
         db,
         team_id=auth_ctx.team.id,
@@ -337,6 +328,13 @@ def remove_team_member(
         raise TeamPermissionError("Only the team owner can remove an admin member.")
 
     db.delete(target_member)
+    sync_member_presence_permissions(
+        db,
+        team_id=auth_ctx.team.id,
+        user_id=target_uuid,
+        can_view=False,
+        can_edit=False,
+    )
     emit_access_change_in_tx(
         db,
         team_id=auth_ctx.team.id,

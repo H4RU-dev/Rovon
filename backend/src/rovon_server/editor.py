@@ -19,7 +19,6 @@ from .editor_common import (
     EditConflictError,
     EditNotFoundError,
     EditValidationError,
-    _assert_expected_version,
     _get_curated_episode_for_update,
     _insert_episode_after,
     _lock_dataset_episodes,
@@ -28,9 +27,10 @@ from .editor_common import (
     compute_episode_ordinal_index,
     compute_total_frames,
     normalize_actor_id,
-    normalize_expected_versions,
     parse_curated_id,
     parse_unique_curated_ids,
+    require_expected_versions,
+    resolve_optimistic_concurrency,
     slice_clips,
 )
 from .history_manager import (
@@ -41,7 +41,6 @@ from .history_manager import (
     undo_edit,
 )
 from .models import EditMutationResult, EpisodeStatusResult
-from .presence import assert_episodes_not_locked_by_other, transfer_actor_lock_to_episode
 from .realtime import emit_dataset_event_in_tx
 
 __all__ = [
@@ -76,7 +75,7 @@ def trim_episode(
     episode_id: str,
     start_frame: int,
     end_frame: int,
-    expected_version: int | None = None,
+    expected_version: int,
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,
@@ -86,19 +85,23 @@ def trim_episode(
     resolved_editor_id = _resolve_editor_user_id(actor, editor_user_id)
     with session_scope(session) as db:
         ce = _get_curated_episode_for_update(db, episode_id)
-        assert_episodes_not_locked_by_other(
-            db,
-            dataset_id=ce.dataset_id,
-            episode_ids=[ce.id],
-            actor_id=actor,
-        )
-        _assert_expected_version(ce, expected_version)
+        auto_merged = resolve_optimistic_concurrency(ce, expected_version, "clips")
         before_row = _serialize_curated_row(ce)
 
-        new_clips = slice_clips(ce.clips, start_frame, end_frame)
+        try:
+            new_clips = slice_clips(ce.clips, start_frame, end_frame)
+        except EditValidationError as exc:
+            if auto_merged:
+                raise EditConflictError(
+                    f"Episode '{ce.id}' clips changed concurrently and cannot be trimmed with range [{start_frame}..{end_frame}].",
+                    reason="field_conflict",
+                ) from exc
+            raise
+
         ce.clips = new_clips
         ce.frame_count = compute_total_frames(new_clips)
         ce.version = int(ce.version) + 1
+        ce.clips_updated_version = int(ce.version)
         ce.updated_by = resolved_editor_id
         ce.updated_at = datetime.now(UTC)
         db.flush()
@@ -123,6 +126,7 @@ def trim_episode(
             action_label=action_label,
             affected_episode_ids=[str(ce.id)],
             requires_window_sync=False,
+            changed_fields=["clips"],
         )
         return EditMutationResult(
             dataset_id=ce.dataset_id,
@@ -130,12 +134,15 @@ def trim_episode(
             affected_episode_ids=[str(ce.id)],
             selected_episode_id=str(ce.id),
             history=history,
+            auto_merged=auto_merged,
+            merged_fields=["clips"] if auto_merged else [],
+            updated_versions={str(ce.id): int(ce.version)},
         )
 
 
 def reset_episode_trim(
     episode_id: str,
-    expected_version: int | None = None,
+    expected_version: int,
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,
@@ -145,13 +152,7 @@ def reset_episode_trim(
     resolved_editor_id = _resolve_editor_user_id(actor, editor_user_id)
     with session_scope(session) as db:
         ce = _get_curated_episode_for_update(db, episode_id)
-        assert_episodes_not_locked_by_other(
-            db,
-            dataset_id=ce.dataset_id,
-            episode_ids=[ce.id],
-            actor_id=actor,
-        )
-        _assert_expected_version(ce, expected_version)
+        auto_merged = resolve_optimistic_concurrency(ce, expected_version, "clips")
         before_row = _serialize_curated_row(ce)
 
         source_ids = [str(c["source_episode_id"]) for c in ce.clips]
@@ -176,6 +177,7 @@ def reset_episode_trim(
         ce.clips = reset_clips
         ce.frame_count = compute_total_frames(reset_clips)
         ce.version = int(ce.version) + 1
+        ce.clips_updated_version = int(ce.version)
         ce.updated_by = resolved_editor_id
         ce.updated_at = datetime.now(UTC)
         db.flush()
@@ -200,6 +202,7 @@ def reset_episode_trim(
             action_label=action_label,
             affected_episode_ids=[str(ce.id)],
             requires_window_sync=False,
+            changed_fields=["clips"],
         )
         return EditMutationResult(
             dataset_id=ce.dataset_id,
@@ -207,13 +210,16 @@ def reset_episode_trim(
             affected_episode_ids=[str(ce.id)],
             selected_episode_id=str(ce.id),
             history=history,
+            auto_merged=auto_merged,
+            merged_fields=["clips"] if auto_merged else [],
+            updated_versions={str(ce.id): int(ce.version)},
         )
 
 
 def update_episode_task(
     episode_id: str,
     task_text: str,
-    expected_version: int | None = None,
+    expected_version: int,
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,
@@ -227,17 +233,12 @@ def update_episode_task(
     resolved_editor_id = _resolve_editor_user_id(actor, editor_user_id)
     with session_scope(session) as db:
         ce = _get_curated_episode_for_update(db, episode_id)
-        assert_episodes_not_locked_by_other(
-            db,
-            dataset_id=ce.dataset_id,
-            episode_ids=[ce.id],
-            actor_id=actor,
-        )
-        _assert_expected_version(ce, expected_version)
+        auto_merged = resolve_optimistic_concurrency(ce, expected_version, "task")
         before_row = _serialize_curated_row(ce)
 
         ce.task_text = cleaned
         ce.version = int(ce.version) + 1
+        ce.task_updated_version = int(ce.version)
         ce.updated_by = resolved_editor_id
         ce.updated_at = datetime.now(UTC)
         db.flush()
@@ -262,6 +263,7 @@ def update_episode_task(
             action_label=action_label,
             affected_episode_ids=[str(ce.id)],
             requires_window_sync=False,
+            changed_fields=["task"],
         )
         return EditMutationResult(
             dataset_id=ce.dataset_id,
@@ -269,13 +271,16 @@ def update_episode_task(
             affected_episode_ids=[str(ce.id)],
             selected_episode_id=str(ce.id),
             history=history,
+            auto_merged=auto_merged,
+            merged_fields=["task"] if auto_merged else [],
+            updated_versions={str(ce.id): int(ce.version)},
         )
 
 
 def split_episode(
     episode_id: str,
     split_at_frame: int,
-    expected_version: int | None = None,
+    expected_version: int,
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,
@@ -285,13 +290,7 @@ def split_episode(
     resolved_editor_id = _resolve_editor_user_id(actor, editor_user_id)
     with session_scope(session) as db:
         ce = _get_curated_episode_for_update(db, episode_id)
-        assert_episodes_not_locked_by_other(
-            db,
-            dataset_id=ce.dataset_id,
-            episode_ids=[ce.id],
-            actor_id=actor,
-        )
-        _assert_expected_version(ce, expected_version)
+        resolve_optimistic_concurrency(ce, expected_version, "structure")
         total_frames = compute_total_frames(ce.clips)
         if split_at_frame < 1 or split_at_frame >= total_frames:
             raise EditValidationError(
@@ -306,6 +305,7 @@ def split_episode(
         ce.clips = first_clips
         ce.frame_count = compute_total_frames(first_clips)
         ce.version = int(ce.version) + 1
+        ce.structure_updated_version = int(ce.version)
         ce.updated_by = resolved_editor_id
         ce.updated_at = now_dt
         db.flush()
@@ -319,13 +319,6 @@ def split_episode(
             is_deleted=ce.is_deleted,
             updated_at=now_dt,
             updated_by=resolved_editor_id,
-        )
-        transfer_actor_lock_to_episode(
-            db,
-            dataset_id=ce.dataset_id,
-            actor_id=actor,
-            from_episode_id=ce.id,
-            to_episode_id=second_ep.id,
         )
 
         affected_ids = [str(ce.id), str(second_ep.id)]
@@ -348,6 +341,7 @@ def split_episode(
             action_label=action_label,
             affected_episode_ids=affected_ids,
             requires_window_sync=True,
+            changed_fields=["structure"],
         )
         # Focus the newly created second half so curators can immediately seek the next cut.
         return EditMutationResult(
@@ -356,13 +350,17 @@ def split_episode(
             affected_episode_ids=affected_ids,
             selected_episode_id=str(second_ep.id),
             history=history,
+            updated_versions={
+                str(ce.id): int(ce.version),
+                str(second_ep.id): int(second_ep.version),
+            },
         )
 
 
 def set_curated_episode_deleted(
     episode_id: str,
     is_deleted: bool,
-    expected_version: int | None = None,
+    expected_version: int,
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,
@@ -372,17 +370,12 @@ def set_curated_episode_deleted(
     resolved_editor_id = _resolve_editor_user_id(actor, editor_user_id)
     with session_scope(session) as db:
         ce = _get_curated_episode_for_update(db, episode_id)
-        assert_episodes_not_locked_by_other(
-            db,
-            dataset_id=ce.dataset_id,
-            episode_ids=[ce.id],
-            actor_id=actor,
-        )
-        _assert_expected_version(ce, expected_version)
+        resolve_optimistic_concurrency(ce, expected_version, "deleted")
         before_row = _serialize_curated_row(ce)
 
         ce.is_deleted = is_deleted
         ce.version = int(ce.version) + 1
+        ce.deleted_updated_version = int(ce.version)
         ce.updated_by = resolved_editor_id
         ce.updated_at = datetime.now(UTC)
         db.flush()
@@ -408,6 +401,7 @@ def set_curated_episode_deleted(
             action_label=action_label,
             affected_episode_ids=[str(ce.id)],
             requires_window_sync=False,
+            changed_fields=["deleted"],
         )
         ordinal_index = compute_episode_ordinal_index(db, ce.dataset_id, ce.sort_key)
         return EpisodeStatusResult(
@@ -417,13 +411,14 @@ def set_curated_episode_deleted(
             version=int(ce.version),
             is_deleted=bool(ce.is_deleted),
             history=history,
+            updated_versions={str(ce.id): int(ce.version)},
         )
 
 
 def bulk_delete_episodes(
     dataset_id: str,
     episode_ids: Sequence[str],
-    expected_versions: Mapping[str, int] | None = None,
+    expected_versions: Mapping[str, int],
     actor_id: str | None = None,
     editor_user_id: uuid.UUID | None = None,
     session: Session | None = None,
@@ -435,7 +430,7 @@ def bulk_delete_episodes(
     unique_uuids = parse_unique_curated_ids(
         episode_ids, duplicate_message="Duplicate episode IDs cannot be deleted."
     )
-    normalized_expected = normalize_expected_versions(expected_versions)
+    expected_by_uuid = require_expected_versions(unique_uuids, expected_versions)
 
     actor = normalize_actor_id(actor_id)
     resolved_editor_id = _resolve_editor_user_id(actor, editor_user_id)
@@ -444,23 +439,16 @@ def bulk_delete_episodes(
             raise EditNotFoundError(f"Dataset '{dataset_id}' not found")
 
         rows_by_id = _lock_dataset_episodes(db, dataset_id, unique_uuids)
-        assert_episodes_not_locked_by_other(
-            db,
-            dataset_id=dataset_id,
-            episode_ids=unique_uuids,
-            actor_id=actor,
-        )
-
         ordered_targets = [rows_by_id[ep_uuid] for ep_uuid in unique_uuids]
-        if normalized_expected is not None:
-            for target in ordered_targets:
-                _assert_expected_version(target, normalized_expected.get(str(target.id)))
+        for target in ordered_targets:
+            resolve_optimistic_concurrency(target, expected_by_uuid[target.id], "deleted")
 
         before_rows = [_serialize_curated_row(target) for target in ordered_targets]
         now_dt = datetime.now(UTC)
         for target in ordered_targets:
             target.is_deleted = True
             target.version = int(target.version) + 1
+            target.deleted_updated_version = int(target.version)
             target.updated_by = resolved_editor_id
             target.updated_at = now_dt
         db.flush()
@@ -487,6 +475,7 @@ def bulk_delete_episodes(
             action_label=action_label,
             affected_episode_ids=affected_ids,
             requires_window_sync=False,
+            changed_fields=["deleted"],
         )
         return EditMutationResult(
             dataset_id=dataset_id,
@@ -494,4 +483,5 @@ def bulk_delete_episodes(
             affected_episode_ids=affected_ids,
             selected_episode_id=None,
             history=history,
+            updated_versions={str(t.id): int(t.version) for t in ordered_targets},
         )

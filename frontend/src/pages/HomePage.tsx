@@ -146,12 +146,12 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-9 px-6 py-7 sm:px-9 sm:py-8">
-      {/* Bold high-contrast page header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-5 dark:border-neutral-800">
+    <div className="flex flex-col">
+      {/* Full-width precision header band matching Datasets & Teams */}
+      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 bg-white px-6 py-5 sm:px-8 dark:border-neutral-800 dark:bg-neutral-950">
         <div>
           <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-neutral-950 dark:text-neutral-50">
+            <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 dark:text-neutral-50">
               {hp.title}
             </h1>
             {activeTeam && (
@@ -160,19 +160,19 @@ export default function HomePage() {
               </span>
             )}
           </div>
-          <p className="mt-1.5 text-sm text-neutral-600 dark:text-neutral-400">
+          <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">
             {hp.subtitle}
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {!showTutorial && (
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={showAgain}
-              className="h-9 gap-2 rounded border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+              className="h-8 gap-1.5 rounded border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-800 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
             >
               <BookOpen className="h-4 w-4 text-neutral-600 dark:text-neutral-400" strokeWidth={1.75} />
               <span>{messages.nav.showTutorial}</span>
@@ -184,7 +184,7 @@ export default function HomePage() {
               size="sm"
               disabled={!selectedTeamId}
               onClick={() => setImportModalOpen(true)}
-              className="h-9 gap-2 rounded bg-[#0a4c95] px-4 text-sm font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="h-8 gap-1.5 rounded bg-[#0a4c95] px-3.5 text-sm font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               <FolderInput className="h-4 w-4" strokeWidth={1.75} />
               <span>{messages.home.importButton}</span>
@@ -193,129 +193,130 @@ export default function HomePage() {
         </div>
       </div>
 
-      {errorMessage && (
-        <div className="rounded border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300">
-          {errorMessage}
-        </div>
-      )}
-
-      {/* Section 1: Recent datasets in active team (up to 3) */}
-      <section className="space-y-3.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <div className="flex items-baseline gap-2.5">
-            <h2 className="text-base font-bold tracking-tight text-neutral-950 dark:text-neutral-50">
-              {hp.recentDatasetsHeading}
-            </h2>
-            <span className="font-mono text-xs font-medium text-neutral-500 tabular-nums dark:text-neutral-400">
-              {activeTeam?.name} · {quickOpenDatasets.length}/
-              {Math.min(datasets.length, MAX_HOME_RECENT_DATASETS)}
-            </span>
-          </div>
-
-          <Link
-            to="/datasets"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-[#0a4c95] transition-colors duration-100 hover:text-[#083c78] dark:text-blue-400 dark:hover:text-blue-300"
-          >
-            <span>{hp.viewAllDatasets}</span>
-            <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
-          </Link>
-        </div>
-
-        {isLoading ? (
-          <div className="flex h-36 items-center justify-center gap-2 rounded border border-neutral-200 bg-neutral-50 text-sm text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
-            <Loader2 className="h-4 w-4 animate-spin text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
-            <span>Loading...</span>
-          </div>
-        ) : quickOpenDatasets.length === 0 ? (
-          <div className="flex flex-col items-start justify-between gap-4 rounded border border-dashed border-neutral-300 bg-neutral-50 px-6 py-7 sm:flex-row sm:items-center dark:border-neutral-700 dark:bg-neutral-900">
-            <div>
-              <p className="text-base font-semibold text-neutral-950 dark:text-neutral-100">{messages.home.emptyTitle}</p>
-              <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{messages.home.emptyDescription}</p>
-            </div>
-            {canImport && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setImportModalOpen(true)}
-                className="h-9 shrink-0 gap-2 rounded bg-[#0a4c95] px-4 text-sm font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
-              >
-                <FolderInput className="h-4 w-4" strokeWidth={1.75} />
-                <span>{messages.home.importButton}</span>
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            {quickOpenDatasets.map((ds) => {
-              const displayName = ds.name || ds.id;
-              const isVisited = recentIds.includes(ds.id);
-              return (
-                <button
-                  key={ds.id}
-                  type="button"
-                  onClick={() => openDataset(ds.id, ds.team_id)}
-                  className="group flex flex-col justify-between rounded border border-neutral-200 bg-white p-5 text-left transition-colors duration-100 hover:border-[#0a4c95] hover:bg-neutral-50/70 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-blue-500 dark:hover:bg-neutral-800/70"
-                >
-                  <div className="w-full">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-xs font-semibold tracking-wide text-neutral-500 uppercase dark:text-neutral-400">
-                        {ds.codebase_version}
-                      </span>
-                      {isVisited && (
-                        <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-[#0a4c95] dark:bg-blue-950/60 dark:text-blue-300">
-                          {hp.recentBadge}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-2.5 truncate text-[17px] font-bold tracking-tight text-neutral-950 group-hover:text-[#0a4c95] dark:text-neutral-50 dark:group-hover:text-blue-400">
-                      {displayName}
-                    </div>
-                    <div className="mt-1 truncate font-mono text-[13px] text-neutral-500 dark:text-neutral-400">
-                      {ds.robot_type || hp.unspecifiedRobot}
-                    </div>
-                  </div>
-
-                  <div className="mt-5 flex w-full items-baseline justify-between border-t border-neutral-200 pt-3 font-mono text-sm tabular-nums dark:border-neutral-800">
-                    <div className="flex items-baseline gap-3">
-                      <span>
-                        <strong className="font-bold text-neutral-950 dark:text-neutral-100">
-                          {ds.active_episodes.toLocaleString()}
-                        </strong>{" "}
-                        <span className="text-xs text-neutral-500 dark:text-neutral-400">ep</span>
-                      </span>
-                      <span>
-                        <strong className="font-semibold text-neutral-800 dark:text-neutral-200">{ds.fps}</strong>{" "}
-                        <span className="text-xs text-neutral-500 dark:text-neutral-400">fps</span>
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                      <Camera className="h-3.5 w-3.5 text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
-                      <span>{ds.cameras.length}</span>
-                    </span>
-                  </div>
-                </button>
-              );
-            })}
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-7 px-6 py-6 sm:px-8">
+        {errorMessage && (
+          <div className="rounded border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300">
+            {errorMessage}
           </div>
         )}
-      </section>
 
-      <HomeQuickAccessGrid
-        datasetCount={datasets.length}
-        canImport={canImport}
-        selectedTeamId={selectedTeamId}
-        activeTeam={activeTeam}
-        teamHref={teamHref}
-        onOpenImport={() => setImportModalOpen(true)}
-      />
+        {/* Section 1: Recent datasets in active team (up to 3) */}
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="flex items-baseline gap-2.5">
+              <h2 className="text-base font-semibold tracking-tight text-neutral-950 dark:text-neutral-50">
+                {hp.recentDatasetsHeading}
+              </h2>
+              <span className="font-mono text-xs font-medium text-neutral-500 tabular-nums dark:text-neutral-400">
+                {quickOpenDatasets.length}/{Math.min(datasets.length, MAX_HOME_RECENT_DATASETS)}
+              </span>
+            </div>
 
-      {showTutorial && (
-        <HomeTutorialSection
-          tutorialSteps={tutorialSteps}
-          onDismissForever={dismissForever}
+            <Link
+              to="/datasets"
+              className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-sm font-semibold text-[#0a4c95] transition-colors duration-100 hover:text-[#083c78] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4c95]/30 dark:text-blue-400 dark:hover:text-blue-300 dark:focus-visible:ring-blue-500/30"
+            >
+              <span>{hp.viewAllDatasets}</span>
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
+            </Link>
+          </div>
+
+          {isLoading ? (
+            <div className="flex h-32 items-center justify-center gap-2 rounded border border-neutral-200 bg-neutral-50 text-sm text-neutral-500 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-400">
+              <Loader2 className="h-4 w-4 animate-spin text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
+              <span>Loading...</span>
+            </div>
+          ) : quickOpenDatasets.length === 0 ? (
+            <div className="flex flex-col items-start justify-between gap-4 rounded border border-dashed border-neutral-300 bg-neutral-50 px-5 py-6 sm:flex-row sm:items-center dark:border-neutral-700 dark:bg-neutral-900">
+              <div>
+                <p className="text-sm font-semibold text-neutral-950 dark:text-neutral-100">{messages.home.emptyTitle}</p>
+                <p className="mt-1 text-sm text-neutral-600 dark:text-neutral-400">{messages.home.emptyDescription}</p>
+              </div>
+              {canImport && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setImportModalOpen(true)}
+                  className="h-8 shrink-0 gap-1.5 rounded bg-[#0a4c95] px-3.5 text-sm font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
+                >
+                  <FolderInput className="h-4 w-4" strokeWidth={1.75} />
+                  <span>{messages.home.importButton}</span>
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              {quickOpenDatasets.map((ds) => {
+                const displayName = ds.name || ds.id;
+                const isVisited = recentIds.includes(ds.id);
+                return (
+                  <button
+                    key={ds.id}
+                    type="button"
+                    onClick={() => openDataset(ds.id, ds.team_id)}
+                    className="group flex flex-col justify-between rounded border border-neutral-200 bg-white p-4 text-left transition-colors duration-100 hover:border-[#0a4c95] hover:bg-neutral-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a4c95]/30 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:border-blue-500 dark:hover:bg-neutral-800/70 dark:focus-visible:ring-blue-500/30"
+                  >
+                    <div className="w-full">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                          {ds.codebase_version}
+                        </span>
+                        {isVisited && (
+                          <span className="rounded bg-[#0a4c95]/10 px-1.5 py-0.5 text-xs font-medium text-[#0a4c95] dark:bg-blue-950/60 dark:text-blue-300">
+                            {hp.recentBadge}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-2 truncate text-[15px] font-semibold tracking-tight text-neutral-950 group-hover:text-[#0a4c95] dark:text-neutral-50 dark:group-hover:text-blue-400">
+                        {displayName}
+                      </div>
+                      <div className="mt-0.5 truncate font-mono text-xs text-neutral-500 dark:text-neutral-400">
+                        {ds.robot_type || hp.unspecifiedRobot}
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex w-full items-baseline justify-between border-t border-neutral-200 pt-2.5 font-mono text-xs tabular-nums dark:border-neutral-800">
+                      <div className="flex items-baseline gap-3">
+                        <span>
+                          <strong className="font-semibold text-neutral-950 dark:text-neutral-100">
+                            {ds.active_episodes.toLocaleString()}
+                          </strong>{" "}
+                          <span className="text-neutral-500 dark:text-neutral-400">ep</span>
+                        </span>
+                        <span>
+                          <strong className="font-semibold text-neutral-800 dark:text-neutral-200">{ds.fps}</strong>{" "}
+                          <span className="text-neutral-500 dark:text-neutral-400">fps</span>
+                        </span>
+                      </div>
+                      <span className="inline-flex items-center gap-1 font-medium text-neutral-600 dark:text-neutral-400">
+                        <Camera className="h-3.5 w-3.5 text-neutral-400 dark:text-neutral-500" strokeWidth={1.75} />
+                        <span>{ds.cameras.length}</span>
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <HomeQuickAccessGrid
+          datasetCount={datasets.length}
+          canImport={canImport}
+          selectedTeamId={selectedTeamId}
+          activeTeam={activeTeam}
+          teamHref={teamHref}
+          onOpenImport={() => setImportModalOpen(true)}
         />
-      )}
+
+        {showTutorial && (
+          <HomeTutorialSection
+            tutorialSteps={tutorialSteps}
+            onDismissForever={dismissForever}
+          />
+        )}
+      </div>
 
       <ImportDatasetModal
         open={importModalOpen}

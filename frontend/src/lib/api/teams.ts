@@ -35,16 +35,6 @@ export async function updateTeam(teamId: string, name: string): Promise<TeamSumm
   );
 }
 
-export async function updateTeamSettings(
-  teamId: string,
-  payload: { episode_auto_lock: boolean },
-): Promise<TeamSummary> {
-  return requestJson<TeamSummary>(
-    `/api/teams/${encodeURIComponent(teamId)}/settings`,
-    jsonRequestInit("PATCH", payload),
-  );
-}
-
 export async function deleteTeam(teamId: string): Promise<DeleteTeamResponse> {
   return requestJson<DeleteTeamResponse>(
     `/api/teams/${encodeURIComponent(teamId)}`,

@@ -1,8 +1,8 @@
-"""HTTP API routes for real-time dataset presence and episode lock management."""
+"""HTTP API routes for real-time dataset soft presence."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Body, Depends, Query
 from sqlalchemy.orm import Session
 
 from .auth import require_authenticated_user
@@ -21,7 +21,6 @@ from .models import (
     TeamPresenceResponse,
 )
 from .presence import (
-    force_release_episode_lock,
     leave_dataset_presence,
     list_dataset_presence,
     list_team_presence,
@@ -60,8 +59,8 @@ def put_dataset_presence(
     actor_id: str = Depends(get_actor_id),
     db: Session = Depends(get_db),
 ) -> PresenceUpdateResponse:
-    """Heartbeat or switch active episode presence (and acquire lease lock when enabled)."""
-    return upsert_dataset_presence(
+    """Heartbeat or switch active soft-presence episode."""
+    res = upsert_dataset_presence(
         db,
         dataset_id=dataset_id,
         team=auth_ctx.team,
@@ -69,8 +68,9 @@ def put_dataset_presence(
         actor_id=actor_id,
         can_edit=bool(auth_ctx.permissions.can_edit),
         episode_id=payload.episode_id,
-        request_lock=payload.request_lock,
     )
+    db.commit()
+    return res
 
 
 @presence_router.delete(
@@ -83,8 +83,9 @@ def delete_dataset_presence(
     actor_id: str = Depends(get_actor_id),
     db: Session = Depends(get_db),
 ) -> dict[str, bool]:
-    """Explicitly leave presence and release any active lock for this browser tab."""
+    """Explicitly leave soft presence for this browser tab."""
     removed = leave_dataset_presence(db, dataset_id=dataset_id, actor_id=actor_id)
+    db.commit()
     return {"ok": True, "removed": removed}
 
 
@@ -110,38 +111,8 @@ def post_leave_dataset_presence(
         build_scoped_actor_id(auth_ctx.user.id, raw_actor) if raw_actor else header_actor_id
     )
     removed = leave_dataset_presence(db, dataset_id=dataset_id, actor_id=scoped_actor)
+    db.commit()
     return {"ok": True, "removed": removed}
-
-
-@presence_router.post(
-    "/datasets/{dataset_id}/episodes/{episode_id}/lock/force-release",
-    response_model=DatasetPresenceResponse,
-)
-def post_force_release_episode_lock(
-    dataset_id: str,
-    episode_id: str,
-    acquire: bool = Query(default=False),
-    auth_ctx: AuthorizedDatasetContext = Depends(require_dataset_permission("can_manage_members")),
-    actor_id: str = Depends(get_actor_id),
-    db: Session = Depends(get_db),
-) -> DatasetPresenceResponse:
-    """Force-release another member's active episode lock (team Owner / Admin only)."""
-    result = force_release_episode_lock(
-        db,
-        dataset_id=dataset_id,
-        team=auth_ctx.team,
-        episode_id=episode_id,
-        requester_actor_id=actor_id,
-        requester_user=auth_ctx.user,
-        requester_can_edit=bool(auth_ctx.permissions.can_edit),
-        acquire_for_requester=acquire,
-    )
-    if result is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Episode '{episode_id}' not found",
-        )
-    return result
 
 
 @presence_router.get(

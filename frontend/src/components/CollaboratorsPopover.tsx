@@ -1,4 +1,4 @@
-import { Ellipsis, Lock, Users } from "lucide-react";
+import { Ellipsis, Users } from "lucide-react";
 import { memo } from "react";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +18,6 @@ interface CollaboratorsPopoverProps {
   participants: PresenceParticipant[];
   selfUserId: string;
   selfScopedActorId: string | null;
-  episodeAutoLock: boolean;
   showViewers: boolean;
   onToggleShowViewers: (checked: boolean) => void;
   onSelectEpisode: (episodeId: string) => void;
@@ -28,7 +27,6 @@ function CollaboratorsPopoverInner({
   participants,
   selfUserId,
   selfScopedActorId,
-  episodeAutoLock,
   showViewers,
   onToggleShowViewers,
   onSelectEpisode,
@@ -90,11 +88,9 @@ function CollaboratorsPopoverInner({
                   key={participant.actor_id}
                   title={participant.display_name}
                   className={`relative rounded-full ring-2 ${avatarVisibility} ${
-                    participant.has_lock
-                      ? "ring-amber-500 dark:ring-amber-400"
-                      : participant.mode === "editing"
-                        ? "ring-blue-600 dark:ring-blue-400"
-                        : "ring-white dark:ring-neutral-900"
+                    participant.mode === "editing"
+                      ? "ring-blue-600 dark:ring-blue-400"
+                      : "ring-white dark:ring-neutral-900"
                   }`}
                 >
                   <UserAvatar
@@ -131,13 +127,9 @@ function CollaboratorsPopoverInner({
           </PopoverTitle>
           <Badge
             variant="outline"
-            className={`rounded px-1.5 py-0 text-[10px] font-medium ${
-              episodeAutoLock
-                ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-200"
-                : "border-zinc-200 bg-zinc-50 text-zinc-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
-            }`}
+            className="rounded border-zinc-200 bg-zinc-50 px-1.5 py-0 text-[10px] font-medium text-zinc-600 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
           >
-            {episodeAutoLock ? c.modeAutoLockBadge : c.modeSoftBadge}
+            {c.modeSoftBadge}
           </Badge>
         </PopoverHeader>
 
@@ -150,11 +142,8 @@ function CollaboratorsPopoverInner({
             displayRoster.map((participant) => {
               const isSelf =
                 selfScopedActorId !== null && participant.actor_id === selfScopedActorId;
-              const statusLabel = participant.has_lock
-                ? c.statusLocked
-                : participant.mode === "editing"
-                  ? c.statusEditing
-                  : c.statusViewing;
+              const statusLabel =
+                participant.mode === "editing" ? c.statusEditing : c.statusViewing;
 
               return (
                 <div
@@ -183,16 +172,11 @@ function CollaboratorsPopoverInner({
                         <span>·</span>
                         <span
                           className={`inline-flex items-center gap-0.5 font-medium ${
-                            participant.has_lock
-                              ? "text-amber-700 dark:text-amber-300"
-                              : participant.mode === "editing"
-                                ? "text-[#0a4c95] dark:text-blue-400"
-                                : "text-zinc-500 dark:text-neutral-400"
+                            participant.mode === "editing"
+                              ? "text-[#0a4c95] dark:text-blue-400"
+                              : "text-zinc-500 dark:text-neutral-400"
                           }`}
                         >
-                          {participant.has_lock && (
-                            <Lock className="h-2.5 w-2.5" strokeWidth={2} />
-                          )}
                           <span>{statusLabel}</span>
                         </span>
                       </div>

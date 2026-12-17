@@ -1,10 +1,8 @@
-import type { EpisodeDetail, PresenceParticipant } from "@/types/rovon";
+import type { EditConflictReason, EpisodeDetail, PresenceParticipant } from "@/types/rovon";
 
 export const PRESENCE_DEBOUNCE_MS = 400;
 export const PRESENCE_HEARTBEAT_INTERVAL_MS = 15_000;
 export const PRESENCE_LEASE_TTL_S = 45;
-export const IDLE_LOCK_TIMEOUT_MS = 150_000;
-export const IDLE_LOCK_WARNING_MS = 30_000;
 
 export function buildScopedActorId(
   userId: string,
@@ -46,8 +44,8 @@ export function sortParticipants(
   participants: readonly PresenceParticipant[],
 ): PresenceParticipant[] {
   return [...participants].sort((a, b) => {
-    const rankA = a.has_lock ? 0 : a.mode === "editing" ? 1 : 2;
-    const rankB = b.has_lock ? 0 : b.mode === "editing" ? 1 : 2;
+    const rankA = a.mode === "editing" ? 0 : 1;
+    const rankB = b.mode === "editing" ? 0 : 1;
     if (rankA !== rankB) {
       return rankA - rankB;
     }
@@ -87,24 +85,6 @@ export function groupParticipantsByEpisode(
     grouped.set(epId, sortParticipants(list));
   }
   return grouped;
-}
-
-export function findEpisodeLockHolder(
-  participants: readonly PresenceParticipant[],
-  episodeId: string,
-  excludeActorId?: string | null,
-): PresenceParticipant | null {
-  if (!episodeId) {
-    return null;
-  }
-  return (
-    participants.find(
-      (participant) =>
-        participant.has_lock &&
-        participant.episode_id === episodeId &&
-        (!excludeActorId || participant.actor_id !== excludeActorId),
-    ) ?? null
-  );
 }
 
 export type PendingConflictAction =
@@ -185,18 +165,70 @@ export interface ConflictSummary {
   canOverwrite: boolean;
   isHistoryConflict: boolean;
   isEpisodeMissing: boolean;
+  reason: EditConflictReason | null;
   diffRows: ConflictDiffRow[];
+}
+
+export interface EditDraftBaseline {
+  episodeId: string;
+  task: string;
+  maxFrame: number;
+}
+
+export interface EditDraftValues {
+  taskDraft: string;
+  inFrame: number;
+  outFrame: number;
+}
+
+export interface EditDraftDirtyState {
+  isDirty: boolean;
+  isTaskDirty: boolean;
+  isTrimDirty: boolean;
+}
+
+export function computeEditDraftDirtyState(
+  draft: EditDraftValues,
+  baseline: Pick<EditDraftBaseline, "task" | "maxFrame">,
+): EditDraftDirtyState {
+  const isTaskDirty = draft.taskDraft !== baseline.task;
+  const isTrimDirty = draft.inFrame !== 0 || draft.outFrame !== baseline.maxFrame;
+  return {
+    isDirty: isTaskDirty || isTrimDirty,
+    isTaskDirty,
+    isTrimDirty,
+  };
+}
+
+export function mergePartialRemoteEpisodeDrafts(
+  currentDraft: EditDraftValues,
+  oldBaseline: Pick<EditDraftBaseline, "task" | "maxFrame">,
+  newBaseline: Pick<EditDraftBaseline, "task" | "maxFrame">,
+): EditDraftValues {
+  const dirty = computeEditDraftDirtyState(currentDraft, oldBaseline);
+  const clampedIn = Math.max(0, Math.min(currentDraft.inFrame, newBaseline.maxFrame));
+  const clampedOut = Math.max(
+    clampedIn,
+    Math.min(currentDraft.outFrame, newBaseline.maxFrame),
+  );
+  return {
+    taskDraft: dirty.isTaskDirty ? currentDraft.taskDraft : newBaseline.task,
+    inFrame: dirty.isTrimDirty ? clampedIn : 0,
+    outFrame: dirty.isTrimDirty ? clampedOut : newBaseline.maxFrame,
+  };
 }
 
 export function buildConflictSummary(
   action: PendingConflictAction,
   serverEpisode: EpisodeDetail | null,
+  reason: EditConflictReason | null = null,
 ): ConflictSummary {
   if (action.kind === "undo" || action.kind === "redo") {
     return {
       canOverwrite: false,
       isHistoryConflict: true,
       isEpisodeMissing: false,
+      reason: reason ?? "history_conflict",
       diffRows: [
         {
           field: "operation",
@@ -213,6 +245,7 @@ export function buildConflictSummary(
       canOverwrite: false,
       isHistoryConflict: false,
       isEpisodeMissing: serverEpisode === null,
+      reason,
       diffRows: [
         {
           field: isBulkDelete ? "status" : "clips",
@@ -236,6 +269,7 @@ export function buildConflictSummary(
       canOverwrite: false,
       isHistoryConflict: false,
       isEpisodeMissing: true,
+      reason,
       diffRows: [
         {
           field: "status",
@@ -306,10 +340,12 @@ export function buildConflictSummary(
       break;
   }
 
+  const blocksOverwrite = reason === "deleted" || reason === "structure_changed";
   return {
-    canOverwrite: true,
+    canOverwrite: !blocksOverwrite,
     isHistoryConflict: false,
     isEpisodeMissing: false,
+    reason,
     diffRows,
   };
 }

@@ -34,7 +34,6 @@ interface EpisodeSidebarProps {
   canImport?: boolean;
   canExport?: boolean;
   presenceByEpisode?: Map<string, PresenceParticipant[]>;
-  episodeAutoLock?: boolean;
   onSearchChange: (query: string) => void;
   onSelectEpisode: (episodeId: string) => void;
   onDeleteEpisode: (episodeId: string) => void;
@@ -76,7 +75,6 @@ function EpisodeSidebarInner({
   canImport = true,
   canExport = true,
   presenceByEpisode,
-  episodeAutoLock = false,
   onSearchChange,
   onSelectEpisode,
   onDeleteEpisode,
@@ -226,11 +224,11 @@ function EpisodeSidebarInner({
 
   return (
     <aside
-      className={`flex h-full w-full flex-col border-r border-slate-200 bg-white lg:w-[284px] lg:shrink-0 dark:border-neutral-800 dark:bg-neutral-900 ${className}`}
+      className={`flex h-full w-full flex-col border-r border-neutral-200 bg-white lg:w-[284px] lg:shrink-0 dark:border-neutral-800 dark:bg-neutral-900 ${className}`}
     >
       {onClose && (
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-slate-200 px-3 dark:border-neutral-800">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-neutral-400">
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-neutral-200 px-3 dark:border-neutral-800">
+          <span className="text-sm font-semibold text-neutral-800 dark:text-neutral-200">
             Episodes
           </span>
           <Button
@@ -238,20 +236,20 @@ function EpisodeSidebarInner({
             size="icon-sm"
             onClick={onClose}
             aria-label="Close episodes drawer"
-            className="text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+            className="text-neutral-500 hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
           >
             <X className="h-4 w-4" />
           </Button>
         </div>
       )}
       {/* Top Import / Export actions */}
-      <div className="grid select-none grid-cols-2 gap-2 border-b border-slate-200 p-3 dark:border-neutral-800">
+      <div className="grid select-none grid-cols-2 gap-2 border-b border-neutral-200 p-3 dark:border-neutral-800">
         <Button
           variant="outline"
           size="sm"
           disabled={!canImport}
           onClick={onOpenImport}
-          className="h-8 border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800"
+          className="h-8 rounded border-neutral-200 bg-white text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800"
         >
           <Upload className="h-3.5 w-3.5" />
           <span>Import</span>
@@ -267,7 +265,7 @@ function EpisodeSidebarInner({
               ? "No active episodes to export"
               : "Export curated active episodes as a clean LeRobot ZIP"
           }
-          className="h-8 border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800"
+          className="h-8 rounded border-neutral-200 bg-white text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800"
         >
           {isExporting ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -285,18 +283,18 @@ function EpisodeSidebarInner({
       </div>
 
       {/* Search & count */}
-      <div className="border-b border-slate-200 p-3 dark:border-neutral-800">
+      <div className="border-b border-neutral-200 p-3 dark:border-neutral-800">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-neutral-500" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400 dark:text-neutral-500" />
           <Input
             type="text"
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search episodes..."
-            className="h-8 border-slate-200 bg-slate-50 pl-8 pr-2 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:bg-white dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus-visible:bg-neutral-950"
+            className="h-8 rounded border-neutral-200 bg-neutral-50 pl-8 pr-2 text-xs text-neutral-950 placeholder:text-neutral-400 focus-visible:bg-white dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-100 dark:placeholder:text-neutral-500 dark:focus-visible:bg-neutral-950"
           />
         </div>
-        <div className="mt-2 select-none font-mono text-xs tabular-nums text-slate-500 dark:text-neutral-400">
+        <div className="mt-2 select-none font-mono text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
           {formatEpisodeStatsLabel(totalMatchingCount, showDeleted ? deletedCount : 0)}
         </div>
       </div>
@@ -306,14 +304,14 @@ function EpisodeSidebarInner({
         <div
           ref={scrollContainerRef}
           onScroll={handleScroll}
-          className="flex-1 select-none overflow-y-auto [scrollbar-gutter:stable]"
+          className="flex-1 select-none overflow-y-auto overscroll-contain [scrollbar-gutter:stable]"
         >
           {isLoadingEpisodes ? (
-            <div className="px-4 py-6 text-center text-xs text-slate-500 dark:text-neutral-400">
+            <div className="px-4 py-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
               Loading...
             </div>
           ) : visibleEpisodes.length === 0 ? (
-            <div className="px-4 py-6 text-center text-xs text-slate-500 dark:text-neutral-400">
+            <div className="px-4 py-6 text-center text-xs text-neutral-500 dark:text-neutral-400">
               No matching episodes
             </div>
           ) : (
@@ -336,7 +334,6 @@ function EpisodeSidebarInner({
                       isMutating={isMutating}
                       canEdit={canEdit}
                       collaborators={presenceByEpisode?.get(ep.id)}
-                      episodeAutoLock={episodeAutoLock}
                       onSelectEpisode={onSelectEpisode}
                       onDeleteEpisode={onDeleteEpisode}
                       onToggleMergeId={onToggleMergeId}
@@ -350,7 +347,7 @@ function EpisodeSidebarInner({
       </div>
 
       {isLoadingMore && (
-        <div className="flex items-center justify-center gap-1.5 border-t border-slate-100 py-2 text-[11px] text-slate-400 dark:border-neutral-800 dark:text-neutral-500">
+        <div className="flex items-center justify-center gap-1.5 border-t border-neutral-100 py-2 text-xs text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
           <Loader2 className="h-3 w-3 animate-spin" />
           <span>Loading more...</span>
         </div>
@@ -364,7 +361,7 @@ function EpisodeSidebarInner({
             size="sm"
             disabled={isMutating}
             onClick={onBulkDeleteSelected}
-            className="h-8 flex-1 border-rose-200 bg-rose-50 px-2 text-xs font-medium text-rose-700 hover:bg-rose-100 hover:text-rose-800 dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-950"
+            className="h-8 flex-1 rounded border-rose-200 bg-rose-50 px-2 text-xs font-medium text-rose-700 hover:bg-rose-100 hover:text-rose-800 dark:border-rose-900/80 dark:bg-rose-950/50 dark:text-rose-300 dark:hover:bg-rose-950"
           >
             <Trash2 className="h-3.5 w-3.5" />
             <span>
@@ -375,14 +372,14 @@ function EpisodeSidebarInner({
           </Button>
         );
         return (
-          <div className="flex select-none items-center gap-1.5 border-t border-slate-200 bg-slate-50 p-2.5 dark:border-neutral-800 dark:bg-neutral-950">
+          <div className="flex select-none items-center gap-1.5 border-t border-neutral-200 bg-neutral-50 p-2.5 dark:border-neutral-800 dark:bg-neutral-950">
             {deleteButton}
 
             <Button
               size="sm"
               disabled={isMutating || selectedMergeIds.length < 2}
               onClick={onMergeSelected}
-              className="h-8 flex-1 bg-blue-600 px-2 text-xs font-medium text-white hover:bg-blue-700 dark:hover:bg-blue-500"
+              className="h-8 flex-1 rounded bg-[#0a4c95] px-2 text-xs font-medium text-white hover:bg-[#083c78] dark:bg-blue-600 dark:hover:bg-blue-500"
             >
               <GitMerge className="h-3.5 w-3.5" />
               <span>
@@ -398,7 +395,7 @@ function EpisodeSidebarInner({
               onClick={onClearMergeSelection}
               title={bulkActions.clearSelection}
               aria-label={bulkActions.clearSelection}
-              className="h-8 w-8 shrink-0 border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800"
+              className="h-8 w-8 shrink-0 rounded border-neutral-200 bg-white text-neutral-500 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800"
             >
               <X className="h-3.5 w-3.5" />
             </Button>

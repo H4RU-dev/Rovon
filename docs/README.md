@@ -2,29 +2,30 @@
 
 English | [日本語](./ja/README.md)
 
-This directory contains the architecture, setup, database schema, API / RBAC, and feature design documentation for **Rovon**.  
-For contribution workflow, core engineering rules, and PR checklists, see [CONTRIBUTING.md](../CONTRIBUTING.md). For user-facing quick-start guides, see [README.md](../README.md) ([日本語](../README.ja.md)).
+Documentation for **Rovon**—covering end-to-end data flows, design rationale, collaboration semantics, UI rules, database schema, API/RBAC, and testing. For contribution checklists, see [CONTRIBUTING.md](../CONTRIBUTING.md); for quick-start instructions, see [README.md](../README.md) ([日本語](../README.ja.md)).
 
 > [!NOTE]
 > Keep both English (`docs/`) and Japanese (`docs/ja/`) documentation synchronized whenever specifications change.
 
 ---
 
-## Core Specifications (`docs/`)
+## Quick Reading Guide
 
-| Document | Scope | Status |
-| :--- | :--- | :--- |
-| [architecture.md](./architecture.md) | System architecture, single-origin serving, Backend / Frontend layering, reference-separated design, testing pyramid, and CI | Implemented |
-| [setup-and-env.md](./setup-and-env.md) | PostgreSQL / `uv` / `npm` setup, single-server vs. HMR dev modes, CLI (`team_cli.py`), and environment variable reference | Implemented |
-| [database-schema.md](./database-schema.md) | All 10 PostgreSQL tables, constraints & indexes, two-layer non-destructive curation, and idempotent `init_db()` migrations | Implemented |
-| [api-and-rbac.md](./api-and-rbac.md) | Cookie session auth, CSRF & rate limiting, `Team → Dataset` RBAC, and full REST / media / SSE endpoint map | Implemented |
+- **Want to understand how data moves through Rovon?** Start with [architecture.md](./architecture.md) (Single-origin topology + the 4 core data flows: Import/Scan, 60fps Playback/Caching, O(1) Curation/Undo, and ZIP Export).
+- **Working on multi-user editing or SSE sync?** Read [design/multi-user-collaboration.md](./design/multi-user-collaboration.md).
+- **Building Studio UI components or modifying styles?** Check [design/ui-design-system.md](./design/ui-design-system.md).
+- **Adding tests or running CI checks?** See [testing-and-verification.md](./testing-and-verification.md).
 
 ---
 
-## Feature Design Specifications (`docs/design/`)
+## Document Index (`docs/`)
 
-| Document | Scope | Status |
-| :--- | :--- | :--- |
-| [dataset-ingestion-and-storage.md](./design/dataset-ingestion-and-storage.md) | Scanning, ZIP/local import, boundary validation, per-team UUID storage, `10×10` WebP sprite & `TLB1` caches, and async ZIP export | Implemented |
-| [studio-editor.md](./design/studio-editor.md) | 3-pane Curation Studio UI, zero-rerender 60fps playback stores, Trim / Split / Merge / Reorder / Unmerge / Soft Delete, and actor-scoped O(1) Undo/Redo | Implemented |
-| [multi-user-collaboration.md](./design/multi-user-collaboration.md) | Real-time presence, optional per-team episode auto-lock (`45s` TTL / `15s` heartbeat / `150s+30s` paused-only idle release), `409` conflict resolution, SSE | Implemented (future extensions noted) |
+| Document | Scope |
+| :--- | :--- |
+| [architecture.md](./architecture.md) | System topology, reference-separated 2-layer design, 4 core data flows (Mermaid), and module index |
+| [design/multi-user-collaboration.md](./design/multi-user-collaboration.md) | Route A: Soft presence, in-memory SSE hub, Clean vs. Dirty state machine, 3-way auto-merge & 409 rules |
+| [design/ui-design-system.md](./design/ui-design-system.md) | Precision engineering visual language, 3-pane Studio layout, quiet header vs. global banner, 409 dialog rules |
+| [testing-and-verification.md](./testing-and-verification.md) | 4-layer testing pyramid (PostgreSQL SAVEPOINT, Vitest, Mock E2E, Full-Stack 2-browser E2E) & CI |
+| [database-schema.md](./database-schema.md) | 10 PostgreSQL tables, per-scope version columns, idempotent column-inspected migrations |
+| [api-and-rbac.md](./api-and-rbac.md) | Cookie/CSRF auth, `Team → Dataset` RBAC, optimistic concurrency error contract, full endpoint map |
+| [setup-and-env.md](./setup-and-env.md) | PostgreSQL / `uv` / `npm` setup, single-server vs. HMR modes, CLI, environment variables |

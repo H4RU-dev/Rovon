@@ -6,13 +6,12 @@ import json
 import os
 import tempfile
 import uuid
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
 from sqlalchemy import select
 
-from rovon_server.database import EditOperation, EpisodePresence, Team
+from rovon_server.database import EditOperation, Team
 from rovon_server.scanner import scan_datasets
 
 try:
@@ -165,7 +164,7 @@ class TestBulkDeleteEpisodes(PostgreSQLTransactionTestCase):
             "POST",
             f"/api/datasets/{self.dataset_id}/episodes/bulk-delete",
             headers={"Cookie": ""},
-            json_body={"episode_ids": target_ids},
+            json_body={"episode_ids": target_ids, "expected_versions": {target_ids[0]: 1}},
         )
         self.assertEqual(st_unauth, 401)
 
@@ -174,7 +173,7 @@ class TestBulkDeleteEpisodes(PostgreSQLTransactionTestCase):
             "POST",
             f"/api/datasets/{self.dataset_id}/episodes/bulk-delete",
             headers=self._headers(self.viewer_cookie, actor_id="viewer-tab"),
-            json_body={"episode_ids": target_ids},
+            json_body={"episode_ids": target_ids, "expected_versions": {target_ids[0]: 1}},
         )
         self.assertEqual(st_viewer, 403)
 
@@ -183,45 +182,53 @@ class TestBulkDeleteEpisodes(PostgreSQLTransactionTestCase):
             "POST",
             f"/api/datasets/{self.dataset_id}/episodes/bulk-delete",
             headers=self._headers(self.outsider_cookie, actor_id="outsider-tab"),
-            json_body={"episode_ids": target_ids},
+            json_body={"episode_ids": target_ids, "expected_versions": {target_ids[0]: 1}},
         )
         self.assertIn(st_outsider, (403, 404))
 
-    def test_bulk_delete_rejects_locked_episode_atomically(self) -> None:
-        st_lock_on, _, _ = self.request(
-            "PATCH",
-            f"/api/teams/{self.default_team_id}/settings",
-            json_body={"episode_auto_lock": True},
-        )
-        self.assertEqual(st_lock_on, 200)
-
+    def test_bulk_delete_requires_expected_versions_and_atomically_rejects_stale_episode(self) -> None:
         episodes = self._list_episodes()
         ep0_id = str(episodes[0]["id"])
         ep1_id = str(episodes[1]["id"])
 
-        now = datetime.now(UTC)
-        self.db.add(
-            EpisodePresence(
-                dataset_id=self.dataset_id,
-                episode_id=uuid.UUID(ep1_id),
-                actor_id="other-actor",
-                user_id=uuid.UUID(self.editor_id),
-                can_edit=True,
-                mode="editing",
-                has_lock=True,
-                last_heartbeat_at=now,
-                expires_at=now + timedelta(minutes=5),
-            )
-        )
-        self.db.flush()
-
-        st, _, _ = self.request(
+        # Missing expected_versions -> 422
+        st_missing_vers, _, _ = self.request(
             "POST",
             f"/api/datasets/{self.dataset_id}/episodes/bulk-delete",
             headers=self._headers(actor_id="owner-tab"),
             json_body={"episode_ids": [ep0_id, ep1_id]},
         )
-        self.assertEqual(st, 423)
+        self.assertEqual(st_missing_vers, 422)
+
+        # Missing one episode key in expected_versions -> 400
+        st_partial_vers, _, _ = self.request(
+            "POST",
+            f"/api/datasets/{self.dataset_id}/episodes/bulk-delete",
+            headers=self._headers(actor_id="owner-tab"),
+            json_body={"episode_ids": [ep0_id, ep1_id], "expected_versions": {ep0_id: 1}},
+        )
+        self.assertEqual(st_partial_vers, 400)
+
+        # Editor modifies ep1 concurrently -> bulk delete with stale v1 rejects atomically (409)
+        st_edit, _, _ = self.request(
+            "PATCH",
+            f"/api/episodes/{ep1_id}/task",
+            headers=self._headers(self.editor_cookie, actor_id="editor-tab"),
+            json_body={"task_text": "edited concurrently", "expected_version": 1},
+        )
+        self.assertEqual(st_edit, 200)
+
+        st, _, body_409 = self.request(
+            "POST",
+            f"/api/datasets/{self.dataset_id}/episodes/bulk-delete",
+            headers=self._headers(actor_id="owner-tab"),
+            json_body={
+                "episode_ids": [ep0_id, ep1_id],
+                "expected_versions": {ep0_id: 1, ep1_id: 1},
+            },
+        )
+        self.assertEqual(st, 409)
+        self.assertEqual(json.loads(body_409)["detail"]["reason"], "deleted")
 
         # Neither episode should be deleted.
         after = self._list_episodes()
@@ -238,7 +245,7 @@ class TestBulkDeleteEpisodes(PostgreSQLTransactionTestCase):
             "POST",
             f"/api/datasets/{self.dataset_id}/episodes/bulk-delete",
             headers=self._headers(),
-            json_body={"episode_ids": []},
+            json_body={"episode_ids": [], "expected_versions": {}},
         )
         self.assertEqual(st_empty, 422)
 
@@ -247,16 +254,20 @@ class TestBulkDeleteEpisodes(PostgreSQLTransactionTestCase):
             "POST",
             f"/api/datasets/{self.dataset_id}/episodes/bulk-delete",
             headers=self._headers(),
-            json_body={"episode_ids": [ep0_id, ep0_id]},
+            json_body={"episode_ids": [ep0_id, ep0_id], "expected_versions": {ep0_id: 1}},
         )
         self.assertEqual(st_dup, 400)
 
         # Missing episode -> 404
+        missing_id = str(uuid.uuid4())
         st_missing, _, _ = self.request(
             "POST",
             f"/api/datasets/{self.dataset_id}/episodes/bulk-delete",
             headers=self._headers(),
-            json_body={"episode_ids": [ep0_id, str(uuid.uuid4())]},
+            json_body={
+                "episode_ids": [ep0_id, missing_id],
+                "expected_versions": {ep0_id: 1, missing_id: 1},
+            },
         )
         self.assertEqual(st_missing, 404)
 

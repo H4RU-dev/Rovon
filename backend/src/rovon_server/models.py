@@ -375,6 +375,9 @@ class CuratedEpisodeDetail(BaseModel):
 EpisodeDetail = CuratedEpisodeDetail
 
 
+EditConflictReason = Literal["deleted", "structure_changed", "field_conflict", "history_conflict"]
+
+
 class EpisodeStatusResult(BaseModel):
     """Response returned when soft-deleting or restoring a curated episode."""
 
@@ -384,6 +387,9 @@ class EpisodeStatusResult(BaseModel):
     version: int = 1
     is_deleted: bool
     history: EditHistoryState | None = None
+    auto_merged: bool = False
+    merged_fields: list[str] = Field(default_factory=list)
+    updated_versions: dict[str, int] = Field(default_factory=dict)
 
 
 class TrimEpisodeRequest(BaseModel):
@@ -391,49 +397,49 @@ class TrimEpisodeRequest(BaseModel):
 
     start_frame: int = Field(ge=0)
     end_frame: int = Field(ge=0)
-    expected_version: int | None = Field(default=None, ge=1)
+    expected_version: int = Field(ge=1)
 
 
 class UpdateTaskRequest(BaseModel):
     """Updated natural-language task instruction for a curated episode."""
 
     task_text: str
-    expected_version: int | None = Field(default=None, ge=1)
+    expected_version: int = Field(ge=1)
 
 
 class SplitEpisodeRequest(BaseModel):
     """Zero-based logical frame index where the second part begins."""
 
     split_at_frame: int = Field(ge=1)
-    expected_version: int | None = Field(default=None, ge=1)
+    expected_version: int = Field(ge=1)
 
 
 class MergeEpisodesRequest(BaseModel):
     """Ordered list of 2+ curated episode IDs to concatenate into one episode."""
 
     episode_ids: list[str] = Field(min_length=2)
-    expected_versions: dict[str, int] | None = None
+    expected_versions: dict[str, int]
 
 
 class BulkDeleteEpisodesRequest(BaseModel):
     """List of 1+ curated episode IDs to mark as deleted in a single operation."""
 
     episode_ids: list[str] = Field(min_length=1)
-    expected_versions: dict[str, int] | None = None
+    expected_versions: dict[str, int]
 
 
 class ReorderClipsRequest(BaseModel):
     """Permutation of current clip indices ``[0..N-1]``."""
 
     clip_indices: list[int] = Field(min_length=1)
-    expected_version: int | None = Field(default=None, ge=1)
+    expected_version: int = Field(ge=1)
 
 
 class UnmergeClipRequest(BaseModel):
     """Zero-based clip index to extract into its own curated episode."""
 
     clip_index: int = Field(ge=0)
-    expected_version: int | None = Field(default=None, ge=1)
+    expected_version: int = Field(ge=1)
 
 
 class EditMutationResult(BaseModel):
@@ -445,6 +451,9 @@ class EditMutationResult(BaseModel):
     selected_episode_id: str | None = None
     history: EditHistoryState
     episode_detail: CuratedEpisodeDetail | None = None
+    auto_merged: bool = False
+    merged_fields: list[str] = Field(default_factory=list)
+    updated_versions: dict[str, int] = Field(default_factory=dict)
 
 
 class LocalImportRequest(BaseModel):
@@ -764,12 +773,6 @@ class UpdateTeamRequest(BaseModel):
         return validate_team_name(value)
 
 
-class UpdateTeamSettingsRequest(BaseModel):
-    """Payload for updating team collaboration settings."""
-
-    episode_auto_lock: StrictBool
-
-
 def _validate_strict_custom_permissions_input(value: object) -> object:
     """Reject non-boolean override values (such as 'false' or 1) before Pydantic coercion."""
     if value is None:
@@ -953,33 +956,31 @@ class PresenceParticipant(BaseModel):
     episode_index: int | None = None
     can_edit: bool
     mode: PresenceMode
-    has_lock: bool
+    has_lock: bool = False
     acquired_at: str
     last_heartbeat_at: str
     expires_at: str
 
 
 class PresenceUpsertRequest(BaseModel):
-    """Heartbeat or episode-switch presence payload."""
+    """Heartbeat or episode-switch soft presence payload."""
 
     episode_id: str | None = None
-    request_lock: bool = True
 
 
 class DatasetPresenceResponse(BaseModel):
-    """Active presence roster and lock configuration for one dataset."""
+    """Active presence roster for one dataset."""
 
     dataset_id: str
-    episode_auto_lock: bool
+    episode_auto_lock: bool = False
     lease_ttl_s: int
     participants: list[PresenceParticipant] = Field(default_factory=list)
 
 
 class PresenceUpdateResponse(DatasetPresenceResponse):
-    """Response to a presence heartbeat or episode lock request."""
+    """Response to a presence heartbeat or episode switch."""
 
     self_presence: PresenceParticipant | None = None
-    lock_denied_by: PresenceParticipant | None = None
 
 
 class DatasetActiveUsersSummary(BaseModel):

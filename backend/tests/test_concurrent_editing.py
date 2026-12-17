@@ -74,7 +74,7 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
             "PATCH",
             f"/api/episodes/{ep0_id}/trim",
             headers=self._actor_headers(ACTOR_ALICE),
-            json_body={"start_frame": 2, "end_frame": 11},
+            json_body={"start_frame": 2, "end_frame": 11, "expected_version": 1},
         )
         self.assertEqual(st_trim, 200)
 
@@ -82,7 +82,7 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
             "PATCH",
             f"/api/episodes/{ep1_id}/task",
             headers=self._actor_headers(ACTOR_BOB),
-            json_body={"task_text": "bob custom task"},
+            json_body={"task_text": "bob custom task", "expected_version": 1},
         )
         self.assertEqual(st_task, 200)
 
@@ -142,33 +142,33 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
         ep0_id = str(initial[0]["id"])
         ep1_id = str(initial[1]["id"])
 
-        # Case A: Alice trims ep0, Bob updates task on ep0, Alice tries Undo -> 409 Conflict.
+        # Case A: Alice trims ep0 (v1->v2), Bob trims ep0 differently (v2->v3), Alice tries Undo -> 409 Conflict.
         self.assertEqual(
             self.request(
                 "PATCH",
                 f"/api/episodes/{ep0_id}/trim",
                 headers=self._actor_headers(ACTOR_ALICE),
-                json_body={"start_frame": 0, "end_frame": 9},
+                json_body={"start_frame": 0, "end_frame": 9, "expected_version": 1},
             )[0],
             200,
         )
         self.assertEqual(
             self.request(
                 "PATCH",
-                f"/api/episodes/{ep0_id}/task",
+                f"/api/episodes/{ep0_id}/trim",
                 headers=self._actor_headers(ACTOR_BOB),
-                json_body={"task_text": "bob owns ep0 now"},
+                json_body={"start_frame": 1, "end_frame": 8, "expected_version": 2},
             )[0],
             200,
         )
-        st_conflict_a, _, _ = self.request(
+        st_conflict_a, _, body_conflict_a = self.request(
             "POST",
             f"/api/datasets/{self.dataset_id}/undo",
             headers=self._actor_headers(ACTOR_ALICE),
         )
         self.assertEqual(st_conflict_a, 409)
-        self.assertEqual(self._list_episodes()[0]["task_summary"], "bob owns ep0 now")
-        self.assertEqual(self._list_episodes()[0]["length"], 10)
+        self.assertEqual(json.loads(body_conflict_a)["detail"]["reason"], "history_conflict")
+        self.assertEqual(self._list_episodes()[0]["length"], 8)
 
         alice_latest = self.db.scalar(
             select(EditOperation)
@@ -188,34 +188,37 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
             "POST",
             f"/api/episodes/{ep1_id}/split",
             headers=self._actor_headers(ACTOR_ALICE),
-            json_body={"split_at_frame": 8},
+            json_body={"split_at_frame": 8, "expected_version": 1},
         )
         self.assertEqual(st_split, 200)
-        split_second_id = json.loads(body_split)["selected_episode_id"]
+        split_payload = json.loads(body_split)
+        split_second_id = split_payload["selected_episode_id"]
+        split_second_v = int(split_payload["episode_detail"]["version"])
 
         self.assertEqual(
             self.request(
                 "DELETE",
-                f"/api/episodes/{split_second_id}",
+                f"/api/episodes/{split_second_id}?expected_version={split_second_v}",
                 headers=self._actor_headers(ACTOR_BOB),
             )[0],
             200,
         )
-        st_conflict_b, _, _ = self.request(
+        st_conflict_b, _, body_conflict_b = self.request(
             "POST",
             f"/api/datasets/{self.dataset_id}/undo",
             headers=self._actor_headers(ACTOR_ALICE),
         )
         self.assertEqual(st_conflict_b, 409)
+        self.assertEqual(json.loads(body_conflict_b)["detail"]["reason"], "deleted")
         self.assertEqual(len(self._list_episodes()), 4)
 
-        # Case C: Bob trims ep0, undoes it, Alice modifies ep0, Bob tries Redo -> 409 Conflict.
+        # Case C: Bob trims ep0 (v3->v4), undoes it (v4->v5), Alice trims ep0 (v5->v6), Bob tries Redo -> 409 Conflict.
         self.assertEqual(
             self.request(
                 "PATCH",
                 f"/api/episodes/{ep0_id}/trim",
                 headers=self._actor_headers(ACTOR_BOB),
-                json_body={"start_frame": 1, "end_frame": 6},
+                json_body={"start_frame": 1, "end_frame": 6, "expected_version": 3},
             )[0],
             200,
         )
@@ -230,18 +233,19 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
         self.assertEqual(
             self.request(
                 "PATCH",
-                f"/api/episodes/{ep0_id}/task",
+                f"/api/episodes/{ep0_id}/trim",
                 headers=self._actor_headers(ACTOR_ALICE),
-                json_body={"task_text": "alice blocks bob redo"},
+                json_body={"start_frame": 2, "end_frame": 7, "expected_version": 5},
             )[0],
             200,
         )
-        st_conflict_c, _, _ = self.request(
+        st_conflict_c, _, body_conflict_c = self.request(
             "POST",
             f"/api/datasets/{self.dataset_id}/redo",
             headers=self._actor_headers(ACTOR_BOB),
         )
         self.assertEqual(st_conflict_c, 409)
+        self.assertEqual(json.loads(body_conflict_c)["detail"]["reason"], "history_conflict")
 
     def test_o1_sort_key_leaves_unrelated_episodes_untouched(self) -> None:
         initial = self._list_episodes()
@@ -259,25 +263,32 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
             "POST",
             f"/api/episodes/{ep0_id}/split",
             headers=self._actor_headers(ACTOR_ALICE),
-            json_body={"split_at_frame": 10},
+            json_body={"split_at_frame": 10, "expected_version": 1},
         )
         self.assertEqual(st_split, 200)
-        part1_id, part2_id = json.loads(body_split)["affected_episode_ids"]
+        split_payload = json.loads(body_split)
+        part1_id, part2_id = split_payload["affected_episode_ids"]
+        vers = split_payload["updated_versions"]
 
         st_merge, _, body_merge = self.request(
             "POST",
             f"/api/datasets/{self.dataset_id}/episodes/merge",
             headers=self._actor_headers(ACTOR_ALICE),
-            json_body={"episode_ids": [part1_id, part2_id]},
+            json_body={
+                "episode_ids": [part1_id, part2_id],
+                "expected_versions": {part1_id: vers[part1_id], part2_id: vers[part2_id]},
+            },
         )
         self.assertEqual(st_merge, 200)
-        merged_id = json.loads(body_merge)["selected_episode_id"]
+        merge_payload = json.loads(body_merge)
+        merged_id = merge_payload["selected_episode_id"]
+        merged_v = merge_payload["episode_detail"]["version"]
 
         st_unmerge, _, _ = self.request(
             "POST",
             f"/api/episodes/{merged_id}/clips/unmerge",
             headers=self._actor_headers(ACTOR_ALICE),
-            json_body={"clip_index": 1},
+            json_body={"clip_index": 1, "expected_version": merged_v},
         )
         self.assertEqual(st_unmerge, 200)
 
@@ -289,16 +300,20 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
         self.assertIsNotNone(self.db.get(CuratedEpisode, uuid.UUID(ep1_id)))
 
     def test_repeated_splits_preserve_strict_sort_key_order_and_undo_redo(self) -> None:
-        current_id = str(self._list_episodes()[0]["id"])
+        initial0 = self._list_episodes()[0]
+        current_id = str(initial0["id"])
+        current_ver = int(initial0["version"])
         for _ in range(10):
             st, _, body = self.request(
                 "POST",
                 f"/api/episodes/{current_id}/split",
                 headers=self._actor_headers(ACTOR_ALICE),
-                json_body={"split_at_frame": 1},
+                json_body={"split_at_frame": 1, "expected_version": current_ver},
             )
             self.assertEqual(st, 200)
-            current_id = str(json.loads(body)["selected_episode_id"])
+            res = json.loads(body)
+            current_id = str(res["selected_episode_id"])
+            current_ver = int(res["episode_detail"]["version"])
 
         eps = self._list_episodes(actor_id=ACTOR_ALICE)
         self.assertEqual(len(eps), 13)
@@ -334,24 +349,28 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
         eps = self._list_episodes()
         ep0_id = str(eps[0]["id"])
         ep1_id = str(eps[1]["id"])
+        ep0_ver = int(eps[0]["version"])
+        ep1_ver = int(eps[1]["version"])
 
         for step in range(MAX_HISTORY_GENERATIONS + 5):
-            st, _, _ = self.request(
+            st, _, body = self.request(
                 "PATCH",
                 f"/api/episodes/{ep0_id}/task",
                 headers=self._actor_headers(ACTOR_ALICE),
-                json_body={"task_text": f"alice_step_{step}"},
+                json_body={"task_text": f"alice_step_{step}", "expected_version": ep0_ver},
             )
             self.assertEqual(st, 200)
+            ep0_ver = int(json.loads(body)["episode_detail"]["version"])
 
         for step in range(2):
-            st, _, _ = self.request(
+            st, _, body = self.request(
                 "PATCH",
                 f"/api/episodes/{ep1_id}/task",
                 headers=self._actor_headers(ACTOR_BOB),
-                json_body={"task_text": f"bob_step_{step}"},
+                json_body={"task_text": f"bob_step_{step}", "expected_version": ep1_ver},
             )
             self.assertEqual(st, 200)
+            ep1_ver = int(json.loads(body)["episode_detail"]["version"])
 
         alice_ops = list(
             self.db.scalars(
@@ -388,34 +407,42 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
         self.assertEqual(st_trim, 200)
         self.assertEqual(json.loads(body_trim)["episode_detail"]["version"], 2)
 
-        # Stale expected_version=1 must return 409 across all single-episode mutations.
+        # Stale expected_version=1 must return 409 for conflicting or structural mutations (same clips, split, reset, delete).
         stale_requests = [
             (
                 "PATCH",
                 f"/api/episodes/{ep0_id}/trim",
                 {"start_frame": 0, "end_frame": 8, "expected_version": 1},
-            ),
-            (
-                "PATCH",
-                f"/api/episodes/{ep0_id}/task",
-                {"task_text": "stale task", "expected_version": 1},
+                "field_conflict",
             ),
             (
                 "POST",
                 f"/api/episodes/{ep0_id}/split",
                 {"split_at_frame": 5, "expected_version": 1},
+                "structure_changed",
             ),
-            ("POST", f"/api/episodes/{ep0_id}/trim/reset?expected_version=1", None),
-            ("DELETE", f"/api/episodes/{ep0_id}?expected_version=1", None),
+            (
+                "POST",
+                f"/api/episodes/{ep0_id}/trim/reset?expected_version=1",
+                None,
+                "field_conflict",
+            ),
+            (
+                "DELETE",
+                f"/api/episodes/{ep0_id}?expected_version=1",
+                None,
+                "deleted",
+            ),
         ]
-        for method, path, payload in stale_requests:
-            st, _, _ = self.request(
+        for method, path, payload, expected_reason in stale_requests:
+            st, _, err_body = self.request(
                 method,
                 path,
                 headers=self._actor_headers(ACTOR_BOB),
                 json_body=payload,
             )
             self.assertEqual(st, 409, f"Expected 409 for {method} {path}")
+            self.assertEqual(json.loads(err_body)["detail"]["reason"], expected_reason)
 
         # Verify ep0 remained at version 2 with length 16.
         st_det, _, body_det = self.request("GET", f"/api/episodes/{ep0_id}?include_preview=false")
@@ -528,7 +555,7 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
                 "POST",
                 f"/api/episodes/{ep0_id}/split",
                 headers=self._actor_headers(ACTOR_ALICE),
-                json_body={"split_at_frame": 10},
+                json_body={"split_at_frame": 10, "expected_version": 1},
             )[0],
             200,
         )
@@ -544,7 +571,10 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
 
         # Soft-delete ep1 (now index 2) and test include_deleted=false with keyset cursor + search.
         ep1_id = str(p1["episodes"][1]["id"])
-        self.assertEqual(self.request("DELETE", f"/api/episodes/{ep1_id}")[0], 200)
+        ep1_ver = int(p1["episodes"][1]["version"])
+        self.assertEqual(
+            self.request("DELETE", f"/api/episodes/{ep1_id}?expected_version={ep1_ver}")[0], 200
+        )
 
         active_collected: list[dict[str, object]] = []
         cursor = None
@@ -667,6 +697,174 @@ class TestConcurrentEditing(PostgreSQLTransactionTestCase):
         decoded = raw_body.decode("utf-8")
         self.assertIn("event: presence_changed", decoded)
         self.assertEqual(dataset_event_hub.subscriber_count(self.dataset_id), 0)
+
+    def test_missing_expected_version_returns_422_and_three_way_auto_merge(self) -> None:
+        ep0_id = str(self._list_episodes()[0]["id"])
+        ep1_id = str(self._list_episodes()[1]["id"])
+
+        # Missing expected_version on single-episode & bulk mutations -> 422
+        for method, path, body in (
+            ("PATCH", f"/api/episodes/{ep0_id}/task", {"task_text": "missing"}),
+            ("PATCH", f"/api/episodes/{ep0_id}/trim", {"start_frame": 0, "end_frame": 10}),
+            ("POST", f"/api/episodes/{ep0_id}/split", {"split_at_frame": 5}),
+            ("PATCH", f"/api/episodes/{ep0_id}/clips/reorder", {"clip_indices": [0]}),
+            ("POST", f"/api/episodes/{ep0_id}/clips/unmerge", {"clip_index": 0}),
+            ("POST", f"/api/episodes/{ep0_id}/trim/reset", None),
+            ("DELETE", f"/api/episodes/{ep0_id}", None),
+            ("POST", f"/api/episodes/{ep0_id}/restore", None),
+            ("POST", f"/api/datasets/{self.dataset_id}/episodes/merge", {"episode_ids": [ep0_id, ep1_id]}),
+        ):
+            st, _, _ = self.request(
+                method,
+                path,
+                headers=self._actor_headers(ACTOR_ALICE),
+                json_body=body,
+            )
+            self.assertEqual(st, 422, f"Expected 422 for {method} {path}, got {st}")
+
+        # 3-way auto-merge: Alice trims ep0 (v1->v2), Bob edits task with stale expected_version=1 -> 200 auto_merged!
+        st_trim, _, _ = self.request(
+            "PATCH",
+            f"/api/episodes/{ep0_id}/trim",
+            headers=self._actor_headers(ACTOR_ALICE),
+            json_body={"start_frame": 2, "end_frame": 11, "expected_version": 1},
+        )
+        self.assertEqual(st_trim, 200)
+
+        st_merge_task, _, body_merge_task = self.request(
+            "PATCH",
+            f"/api/episodes/{ep0_id}/task",
+            headers=self._actor_headers(ACTOR_BOB),
+            json_body={"task_text": "concurrent task ok", "expected_version": 1},
+        )
+        self.assertEqual(st_merge_task, 200)
+        task_res = json.loads(body_merge_task)
+        self.assertTrue(task_res["auto_merged"])
+        self.assertEqual(task_res["merged_fields"], ["task"])
+        self.assertEqual(task_res["episode_detail"]["version"], 3)
+        self.assertEqual(task_res["episode_detail"]["length"], 10)
+        self.assertEqual(task_res["episode_detail"]["task_summary"], "concurrent task ok")
+        self.assertEqual(task_res["updated_versions"], {ep0_id: 3})
+
+        # Reverse direction: Bob sets task (v3->v4), Alice trims with expected_version=3 -> 200 auto_merged keeping Bob's task.
+        self.assertEqual(
+            self.request(
+                "PATCH",
+                f"/api/episodes/{ep0_id}/task",
+                headers=self._actor_headers(ACTOR_BOB),
+                json_body={"task_text": "bob v4 task", "expected_version": 3},
+            )[0],
+            200,
+        )
+        st_trim2, _, body_trim2 = self.request(
+            "PATCH",
+            f"/api/episodes/{ep0_id}/trim",
+            headers=self._actor_headers(ACTOR_ALICE),
+            json_body={"start_frame": 0, "end_frame": 5, "expected_version": 3},
+        )
+        self.assertEqual(st_trim2, 200)
+        trim2_res = json.loads(body_trim2)
+        self.assertTrue(trim2_res["auto_merged"])
+        self.assertEqual(trim2_res["merged_fields"], ["clips"])
+        self.assertEqual(trim2_res["episode_detail"]["version"], 5)
+        self.assertEqual(trim2_res["episode_detail"]["task_summary"], "bob v4 task")
+
+        # Same-field concurrent task edit with stale version -> 409 reason="field_conflict".
+        st_task_409, _, body_task_409 = self.request(
+            "PATCH",
+            f"/api/episodes/{ep0_id}/task",
+            headers=self._actor_headers(ACTOR_ALICE),
+            json_body={"task_text": "stale task overwrite", "expected_version": 3},
+        )
+        self.assertEqual(st_task_409, 409)
+        self.assertEqual(json.loads(body_task_409)["detail"]["reason"], "field_conflict")
+
+        # Deletion is NEVER auto-merged with task edit (both directions) -> 409 reason="deleted".
+        self.assertEqual(
+            self.request(
+                "DELETE",
+                f"/api/episodes/{ep0_id}?expected_version=5",
+                headers=self._actor_headers(ACTOR_ALICE),
+            )[0],
+            200,
+        )
+        st_task_on_del, _, body_task_on_del = self.request(
+            "PATCH",
+            f"/api/episodes/{ep0_id}/task",
+            headers=self._actor_headers(ACTOR_BOB),
+            json_body={"task_text": "ghost task edit", "expected_version": 5},
+        )
+        self.assertEqual(st_task_on_del, 409)
+        self.assertEqual(json.loads(body_task_on_del)["detail"]["reason"], "deleted")
+
+    def test_single_field_undo_after_prior_split_and_post_edit_split(self) -> None:
+        ep1_id = str(self._list_episodes()[1]["id"])
+
+        # Split ep1 first (v1 -> v2, structure_updated_version=2), then Bob edits task, Alice trims -> Bob Undo succeeds!
+        st_split, _, body_split = self.request(
+            "POST",
+            f"/api/episodes/{ep1_id}/split",
+            headers=self._actor_headers(ACTOR_ALICE),
+            json_body={"split_at_frame": 10, "expected_version": 1},
+        )
+        self.assertEqual(st_split, 200)
+        ep1_v = int(json.loads(body_split)["updated_versions"][ep1_id])
+
+        st_task, _, body_task = self.request(
+            "PATCH",
+            f"/api/episodes/{ep1_id}/task",
+            headers=self._actor_headers(ACTOR_BOB),
+            json_body={"task_text": "bob after split", "expected_version": ep1_v},
+        )
+        self.assertEqual(st_task, 200)
+        ep1_v = int(json.loads(body_task)["episode_detail"]["version"])
+
+        st_trim, _, _ = self.request(
+            "PATCH",
+            f"/api/episodes/{ep1_id}/trim",
+            headers=self._actor_headers(ACTOR_ALICE),
+            json_body={"start_frame": 0, "end_frame": 5, "expected_version": ep1_v},
+        )
+        self.assertEqual(st_trim, 200)
+
+        st_bob_undo, _, body_bob_undo = self.request(
+            "POST",
+            f"/api/datasets/{self.dataset_id}/undo",
+            headers=self._actor_headers(ACTOR_BOB),
+        )
+        self.assertEqual(st_bob_undo, 200)
+        bob_undo = json.loads(body_bob_undo)
+        self.assertTrue(bob_undo["auto_merged"])
+        self.assertEqual(bob_undo["episode_detail"]["length"], 6)
+        self.assertEqual(bob_undo["episode_detail"]["task_summary"], "task_1")
+
+        # Now Bob edits task again, THEN Alice splits ep1 -> Bob Undo must raise 409 reason="structure_changed"!
+        cur_v = int(bob_undo["episode_detail"]["version"])
+        st_task2, _, body_task2 = self.request(
+            "PATCH",
+            f"/api/episodes/{ep1_id}/task",
+            headers=self._actor_headers(ACTOR_BOB),
+            json_body={"task_text": "bob before split", "expected_version": cur_v},
+        )
+        self.assertEqual(st_task2, 200)
+        cur_v = int(json.loads(body_task2)["episode_detail"]["version"])
+
+        self.assertEqual(
+            self.request(
+                "POST",
+                f"/api/episodes/{ep1_id}/split",
+                headers=self._actor_headers(ACTOR_ALICE),
+                json_body={"split_at_frame": 3, "expected_version": cur_v},
+            )[0],
+            200,
+        )
+        st_undo_409, _, body_undo_409 = self.request(
+            "POST",
+            f"/api/datasets/{self.dataset_id}/undo",
+            headers=self._actor_headers(ACTOR_BOB),
+        )
+        self.assertEqual(st_undo_409, 409)
+        self.assertEqual(json.loads(body_undo_409)["detail"]["reason"], "structure_changed")
 
 
 if __name__ == "__main__":

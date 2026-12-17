@@ -31,26 +31,37 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Subtle scrollbars adapting to light and dark modes */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Standard scrollbar styling with high-contrast thumb (>= 3:1) and WebKit fallback */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--rovon-scrollbar-thumb) var(--rovon-scrollbar-track);
 }
 
-::-webkit-scrollbar-track {
-  background: var(--rovon-scrollbar-track);
+@supports not (scrollbar-color: auto) {
+  * {
+    scrollbar-width: auto;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--rovon-scrollbar-track);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--rovon-scrollbar-thumb);
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--rovon-scrollbar-thumb-hover);
+  }
 }
 
-::-webkit-scrollbar-thumb {
-  background: var(--rovon-scrollbar-thumb);
-  border-radius: 3px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--rovon-scrollbar-thumb-hover);
-}
-
-/* Flat 4px timeline scrubber with 12px circular blue thumb */
+/* Flat 4px timeline scrubber with 12px circular brand-blue thumb and visible keyboard focus */
 .rovon-scrubber {
   -webkit-appearance: none;
   appearance: none;
@@ -59,6 +70,11 @@ body {
   outline: none;
   cursor: pointer;
   touch-action: none;
+}
+
+.rovon-scrubber:focus-visible {
+  outline: 2px solid var(--rovon-scrubber-thumb);
+  outline-offset: 3px;
 }
 
 .rovon-scrubber::-webkit-slider-thumb {
@@ -103,8 +119,11 @@ body {
 }
 
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: var(--font-sans);
+  --font-heading: "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --color-rovon-brand: var(--rovon-brand);
+  --color-rovon-brand-hover: var(--rovon-brand-hover);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -179,11 +198,13 @@ body {
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-  --rovon-scrollbar-track: #fafafa;
-  --rovon-scrollbar-thumb: #d4d4d8;
-  --rovon-scrollbar-thumb-hover: #a1a1aa;
-  --rovon-scrubber-track: #e2e8f0;
-  --rovon-scrubber-thumb: #2563eb;
+  --rovon-brand: #0a4c95;
+  --rovon-brand-hover: #083c78;
+  --rovon-scrollbar-track: #f5f5f5;
+  --rovon-scrollbar-thumb: #737373;
+  --rovon-scrollbar-thumb-hover: #525252;
+  --rovon-scrubber-track: #e5e5e5;
+  --rovon-scrubber-thumb: #0a4c95;
   --rovon-scrubber-thumb-ring: #ffffff;
 }
 
@@ -220,12 +241,14 @@ body {
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 12%);
   --sidebar-ring: oklch(0.623 0.214 259.815);
+  --rovon-brand: #3b82f6;
+  --rovon-brand-hover: #60a5fa;
   --rovon-scrollbar-track: #171717;
-  --rovon-scrollbar-thumb: #404040;
-  --rovon-scrollbar-thumb-hover: #525252;
-  --rovon-scrubber-track: #3f3f46;
+  --rovon-scrollbar-thumb: #737373;
+  --rovon-scrollbar-thumb-hover: #a3a3a3;
+  --rovon-scrubber-track: #404040;
   --rovon-scrubber-thumb: #3b82f6;
-  --rovon-scrubber-thumb-ring: #09090b;
+  --rovon-scrubber-thumb-ring: #0a0a0a;
 }
 
 @layer base {
@@ -237,5 +260,12 @@ body {
   }
   html {
     @apply font-sans;
+    accent-color: var(--rovon-brand);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-spin {
+    animation-duration: 6s;
   }
 }

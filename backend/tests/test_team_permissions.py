@@ -131,7 +131,7 @@ class TestTeamPermissionsAndIsolation(PostgreSQLTransactionTestCase):
             ("GET", f"/api/episodes/{ep0_id}/telemetry", None),
             ("GET", f"/api/episodes/{ep0_id}/frame/observation.images.top", None),
             ("GET", f"/api/episodes/{ep0_id}/videos/observation.images.top", None),
-            ("PATCH", f"/api/episodes/{ep0_id}/task", {"task_text": "hacked"}),
+            ("PATCH", f"/api/episodes/{ep0_id}/task", {"task_text": "hacked", "expected_version": 1}),
             ("DELETE", f"/api/datasets/{ds_id}", None),
         ):
             st, _, _ = self._req_as(outsider_headers, method, path, json_body=body)
@@ -160,10 +160,14 @@ class TestTeamPermissionsAndIsolation(PostgreSQLTransactionTestCase):
             200,
         )
         for method, path, body in (
-            ("PATCH", f"/api/episodes/{ep0_id}/task", {"task_text": "nope"}),
-            ("PATCH", f"/api/episodes/{ep0_id}/trim", {"start_frame": 0, "end_frame": 5}),
-            ("POST", f"/api/episodes/{ep0_id}/split", {"split_at_frame": 3}),
-            ("POST", f"/api/datasets/{ds_id}/episodes/merge", {"episode_ids": [ep0_id, ep1_id]}),
+            ("PATCH", f"/api/episodes/{ep0_id}/task", {"task_text": "nope", "expected_version": 1}),
+            ("PATCH", f"/api/episodes/{ep0_id}/trim", {"start_frame": 0, "end_frame": 5, "expected_version": 1}),
+            ("POST", f"/api/episodes/{ep0_id}/split", {"split_at_frame": 3, "expected_version": 1}),
+            (
+                "POST",
+                f"/api/datasets/{ds_id}/episodes/merge",
+                {"episode_ids": [ep0_id, ep1_id], "expected_versions": {ep0_id: 1, ep1_id: 1}},
+            ),
             ("POST", f"/api/datasets/{ds_id}/undo", None),
             ("GET", f"/api/datasets/{ds_id}/export", None),
             ("POST", f"/api/datasets/{ds_id}/export/jobs", {}),
@@ -196,7 +200,10 @@ class TestTeamPermissionsAndIsolation(PostgreSQLTransactionTestCase):
         )
         self.assertEqual(
             self._req_as(
-                viewer_headers, "PATCH", f"/api/episodes/{ep0_id}/task", json_body={"task_text": "x"}
+                viewer_headers,
+                "PATCH",
+                f"/api/episodes/{ep0_id}/task",
+                json_body={"task_text": "x", "expected_version": 1},
             )[0],
             403,
         )
@@ -207,7 +214,7 @@ class TestTeamPermissionsAndIsolation(PostgreSQLTransactionTestCase):
                 editor_headers,
                 "PATCH",
                 f"/api/episodes/{ep0_id}/task",
-                json_body={"task_text": "editor updated"},
+                json_body={"task_text": "editor updated", "expected_version": 1},
             )[0],
             200,
         )
@@ -249,7 +256,7 @@ class TestTeamPermissionsAndIsolation(PostgreSQLTransactionTestCase):
                 "PATCH",
                 f"/api/episodes/{ep0_id}/task",
                 headers=same_tab_header,
-                json_body={"task_text": "alice task"},
+                json_body={"task_text": "alice task", "expected_version": 1},
             )[0],
             200,
         )
@@ -259,7 +266,7 @@ class TestTeamPermissionsAndIsolation(PostgreSQLTransactionTestCase):
                 "PATCH",
                 f"/api/episodes/{ep1_id}/task",
                 headers=same_tab_header,
-                json_body={"task_text": "bob task"},
+                json_body={"task_text": "bob task", "expected_version": 1},
             )[0],
             200,
         )

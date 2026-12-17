@@ -23,7 +23,7 @@ export async function fetchDatasetPresence(
 
 export async function upsertDatasetPresence(
   datasetId: string,
-  payload: { episode_id: string | null; request_lock?: boolean },
+  payload: { episode_id: string | null },
   signal?: AbortSignal,
 ): Promise<PresenceUpdateResponse> {
   return requestJson<PresenceUpdateResponse>(
@@ -31,7 +31,6 @@ export async function upsertDatasetPresence(
     {
       ...jsonRequestInit("PUT", {
         episode_id: payload.episode_id,
-        request_lock: payload.request_lock ?? true,
       }),
       signal,
     },
@@ -78,18 +77,6 @@ export function leaveDatasetPresenceBeacon(datasetId: string): void {
   } catch {
     // Best-effort unload cleanup.
   }
-}
-
-export async function forceReleaseEpisodeLock(
-  datasetId: string,
-  episodeId: string,
-  options?: { acquire?: boolean },
-): Promise<DatasetPresenceResponse> {
-  const acquire = options?.acquire ? "?acquire=true" : "";
-  return requestJson<DatasetPresenceResponse>(
-    `/api/datasets/${encodeURIComponent(datasetId)}/episodes/${encodeURIComponent(episodeId)}/lock/force-release${acquire}`,
-    { method: "POST" },
-  );
 }
 
 export async function fetchTeamPresence(

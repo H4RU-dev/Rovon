@@ -26,41 +26,6 @@ export async function handleTeamAndStorageRoutes(
     return true;
   }
 
-  const teamSettingsMatch = /^\/api\/teams\/([^/]+)\/settings$/.exec(pathname);
-  if (teamSettingsMatch && method === "PATCH") {
-    const teamId = decodeURIComponent(teamSettingsMatch[1]);
-    const record = state.teams.find((t) => t.id === teamId);
-    const summary = record ? state.toTeamSummary(record, user.id) : null;
-    if (!record || !summary) {
-      await fulfillJson(route, { detail: "Team not found." }, 404);
-      return true;
-    }
-    if (!summary.my_permissions.can_manage_members) {
-      await fulfillJson(route, { detail: "Insufficient permissions." }, 403);
-      return true;
-    }
-    if (record.is_personal) {
-      await fulfillJson(
-        route,
-        { detail: "Auto episode lock is not available for Personal teams." },
-        400,
-      );
-      return true;
-    }
-    const body = request.postDataJSON() as { episode_auto_lock: boolean };
-    record.episode_auto_lock = Boolean(body.episode_auto_lock);
-    if (!record.episode_auto_lock) {
-      const teamDsIds = new Set(state.datasets.filter((d) => d.team_id === teamId).map((d) => d.id));
-      state.presenceRoster = state.presenceRoster.map((p) =>
-        teamDsIds.has(p.dataset_id)
-          ? { ...p, has_lock: false, mode: p.can_edit && p.episode_id ? "editing" : "viewing" }
-          : p,
-      );
-    }
-    await fulfillJson(route, state.toTeamSummary(record, user.id));
-    return true;
-  }
-
   const teamPresenceMatch = /^\/api\/teams\/([^/]+)\/presence$/.exec(pathname);
   if (teamPresenceMatch && method === "GET") {
     const teamId = decodeURIComponent(teamPresenceMatch[1]);

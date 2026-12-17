@@ -287,12 +287,15 @@ class TestCurationAndExport(PostgreSQLTransactionTestCase):
 
         # 2. Trim ep0 to inclusive [4, 15] -> 12 frames; check preview starts at frame 4.
         st, _, body_trim = self.request(
-            "PATCH", f"/api/episodes/{ep0_id}/trim", json_body={"start_frame": 4, "end_frame": 15}
+            "PATCH",
+            f"/api/episodes/{ep0_id}/trim",
+            json_body={"start_frame": 4, "end_frame": 15, "expected_version": 1},
         )
         self.assertEqual(st, 200)
         trim_res = json.loads(body_trim)
         self.assertIsNotNone(trim_res["episode_detail"])
         self.assertEqual(trim_res["episode_detail"]["length"], 12)
+        ep0_v = int(trim_res["episode_detail"]["version"])
         st_det, _, body_det = self.request("GET", f"/api/episodes/{ep0_id}")
         self.assertEqual(st_det, 200)
         det = json.loads(body_det)
@@ -305,11 +308,14 @@ class TestCurationAndExport(PostgreSQLTransactionTestCase):
 
         # 3. Split trimmed ep0 at frame 5 -> part1 (5 frames: src[4..8]) & part2 (7 frames: src[9..15]).
         st_split, _, body_split = self.request(
-            "POST", f"/api/episodes/{ep0_id}/split", json_body={"split_at_frame": 5}
+            "POST",
+            f"/api/episodes/{ep0_id}/split",
+            json_body={"split_at_frame": 5, "expected_version": ep0_v},
         )
         self.assertEqual(st_split, 200)
         split_res = json.loads(body_split)
         part1_id, part2_id = split_res["affected_episode_ids"]
+        part2_v = int(split_res["episode_detail"]["version"])
         self.assertEqual(split_res["selected_episode_id"], part2_id)
         self.assertEqual(split_res["episode_detail"]["length"], 7)
         eps_after_split = self._list_episodes()
@@ -319,10 +325,15 @@ class TestCurationAndExport(PostgreSQLTransactionTestCase):
         st_merge, _, body_merge = self.request(
             "POST",
             f"/api/datasets/{self.dataset_id}/episodes/merge",
-            json_body={"episode_ids": [part2_id, ep1_id]},
+            json_body={
+                "episode_ids": [part2_id, ep1_id],
+                "expected_versions": {part2_id: part2_v, ep1_id: 1},
+            },
         )
         self.assertEqual(st_merge, 200)
-        merged_id = json.loads(body_merge)["selected_episode_id"]
+        merge_res = json.loads(body_merge)
+        merged_id = merge_res["selected_episode_id"]
+        merged_v = int(merge_res["episode_detail"]["version"])
         st_m_det, _, body_m_det = self.request("GET", f"/api/episodes/{merged_id}")
         self.assertEqual(st_m_det, 200)
         m_det = json.loads(body_m_det)
@@ -364,21 +375,26 @@ class TestCurationAndExport(PostgreSQLTransactionTestCase):
         )
 
         # 5b. Reorder clips ([1, 0]) and test Unmerge -> then Undo both back to merged state.
-        self.assertEqual(
-            self.request(
-                "PATCH", f"/api/episodes/{merged_id}/clips/reorder", json_body={"clip_indices": [1, 0]}
-            )[0],
-            200,
+        st_reorder, _, body_reorder = self.request(
+            "PATCH",
+            f"/api/episodes/{merged_id}/clips/reorder",
+            json_body={"clip_indices": [1, 0], "expected_version": merged_v},
         )
+        self.assertEqual(st_reorder, 200)
+        reordered_v = int(json.loads(body_reorder)["episode_detail"]["version"])
         self.assertEqual(
             self.request(
-                "POST", f"/api/episodes/{merged_id}/clips/unmerge", json_body={"clip_index": 1}
+                "POST",
+                f"/api/episodes/{merged_id}/clips/unmerge",
+                json_body={"clip_index": 1, "expected_version": reordered_v},
             )[0],
             200,
         )
         self.assertEqual(len(self._list_episodes()), 4)
         self.assertEqual(self.request("POST", f"/api/datasets/{self.dataset_id}/undo")[0], 200)
-        self.assertEqual(self.request("POST", f"/api/datasets/{self.dataset_id}/undo")[0], 200)
+        st_undo2, _, body_undo2 = self.request("POST", f"/api/datasets/{self.dataset_id}/undo")
+        self.assertEqual(st_undo2, 200)
+        merged_after_undo_v = int(json.loads(body_undo2)["episode_detail"]["version"])
         self.assertEqual([ep["length"] for ep in self._list_episodes()], [5, 32, 18])
 
         # 6. Edit task on merged episode and soft-delete ep2.
@@ -386,11 +402,11 @@ class TestCurationAndExport(PostgreSQLTransactionTestCase):
             self.request(
                 "PATCH",
                 f"/api/episodes/{merged_id}/task",
-                json_body={"task_text": "merged custom task"},
+                json_body={"task_text": "merged custom task", "expected_version": merged_after_undo_v},
             )[0],
             200,
         )
-        self.assertEqual(self.request("DELETE", f"/api/episodes/{ep2_id}")[0], 200)
+        self.assertEqual(self.request("DELETE", f"/api/episodes/{ep2_id}?expected_version=1")[0], 200)
 
         # 7. Rescan must preserve all Trim/Split/Merge/Task/Delete curations!
         scan_res = scan_datasets(datasets_dir=self.datasets_dir, session=self.db)
@@ -495,14 +511,19 @@ class TestCurationAndExport(PostgreSQLTransactionTestCase):
         ep2_id = str(episodes[2]["id"])
 
         st_trim, _, _ = self.request(
-            "PATCH", f"/api/episodes/{ep1_id}/trim", json_body={"start_frame": 5, "end_frame": 10}
+            "PATCH",
+            f"/api/episodes/{ep1_id}/trim",
+            json_body={"start_frame": 5, "end_frame": 10, "expected_version": 1},
         )
         self.assertEqual(st_trim, 200)
 
         st_merge, _, _ = self.request(
             "POST",
             f"/api/datasets/{jitter_ds_id}/episodes/merge",
-            json_body={"episode_ids": [ep2_id, ep0_id]},
+            json_body={
+                "episode_ids": [ep2_id, ep0_id],
+                "expected_versions": {ep2_id: 1, ep0_id: 1},
+            },
         )
         self.assertEqual(st_merge, 200)
 

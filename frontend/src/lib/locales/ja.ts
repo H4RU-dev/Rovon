@@ -324,13 +324,6 @@ export const JA_MESSAGES: AppMessages = {
         "チームの表示名を変更します。URL や保存先ディレクトリ（UUID）は変更されません。",
       createTeamDesc:
         "プロジェクトやロボット種別ごとに新しい共有チームを作成できます。作成すると自動的にオーナーとして参加します。",
-      autoLockTitle: "エピソード自動ロック",
-      autoLockDesc:
-        "編集権限のあるメンバーがエピソードを開いている間、先着で自動的に編集ロックを取得します。エピソード切替・タブ終了・一時停止中の無操作で自動解除されます。",
-      autoLockToggleLabel: "編集中エピソードを自動ロックする",
-      autoLockEnabledBadge: "自動ロック ON",
-      autoLockDisabledBadge: "ソフトプレゼンス",
-      autoLockPermissionHint: "この設定を変更できるのはチームの Owner または Admin のみです。",
       transferNoCandidates:
         "オーナーを移譲するには、先に他のメンバーを 1 名以上追加してください。",
       transferDesc:
@@ -362,41 +355,30 @@ export const JA_MESSAGES: AppMessages = {
     collaboration: {
       activeCountLabel: "{count} 名が参加中",
       popoverTitle: "アクティブなメンバー",
-      modeAutoLockBadge: "自動ロック ON",
-      modeSoftBadge: "同時編集許可",
+      modeSoftBadge: "ソフトプレゼンス",
       noOtherCollaborators: "現在このデータセットを開いている他のメンバーはいません。",
-      statusLocked: "ロック中",
       statusEditing: "編集中",
       statusViewing: "閲覧中",
       youSuffix: "(あなた)",
       unselectedEpisode: "一覧",
       showViewersLabel: "閲覧専用 (Viewer) も表示",
       showConflictModalLabel: "競合時に差分モーダルを表示",
-      lockedByBannerTitle: "{name} (@{username}) が編集中（ロック中）",
-      lockedByBannerDesc: "他メンバーが編集ロックを保持しているため、閲覧専用モードです。",
-      forceUnlockButton: "強制解除",
-      forceUnlockConfirmTitle: "編集ロックを強制解除しますか？",
-      forceUnlockConfirmBody:
-        "Episode #{episode} で {name} (@{username}) が保持している編集ロックを解除します。相手の画面は閲覧モードへ切り替わります。",
-      idleWarningTitle: "一時停止中の無操作を検知",
-      idleWarningDesc: "操作がない場合、あと {seconds} 秒で編集ロックを自動解除します。",
-      continueEditingButton: "編集を続ける",
-      idleReleasedTitle: "閲覧モード（無操作により自動解除）",
-      idleReleasedDesc: "一時停止中の無操作タイムアウトによりロックを解放しました。",
-      takenOverTitle: "閲覧モード（別タブへロック移動）",
-      takenOverDesc: "同じアカウントの別タブが編集ロックを引き継ぎました。",
-      resumeEditingButton: "編集を再開",
-      softConcurrentBanner: "同時編集中: {names}",
+      softConcurrentBanner: "同時に開いている編集者: {names}",
       remoteUpdatedNotice: "入力中に他メンバーがこのエピソードを更新しました。",
       applyLatestButton: "最新を反映",
+      autoMergedNotice: "他メンバーの変更と重複しない箇所を自動マージしました。",
+      sseLiveLabel: "接続中",
+      sseReconnectingLabel: "再接続中...",
       updatedByLabel: "最終更新者",
       updatedByNone: "—",
-      lockedApiError: "現在 {name} (@{username}) がこのエピソードをロック中です。",
       conflictAutoSyncedNotice: "他メンバーの更新と競合したため、最新状態に同期しました。",
-      mergeLockedTooltip: "{name} (@{username}) がロック中",
       conflictModalTitle: "編集の競合を検知しました",
       conflictModalDesc:
         "保存前に他メンバーがこのエピソードを更新しました。適用する内容を選択してください。",
+      conflictModalDeletedDesc:
+        "他メンバーによって削除または復元されたため保存できません。最新状態を取り込んでください。",
+      conflictModalStructureDesc:
+        "他メンバーによって分割・結合などの構造変更が行われたため保存できません。最新状態を取り込んでください。",
       conflictModalMissingDesc:
         "このエピソードは他メンバーによって削除またはマージされました。最新状態を取り込んでください。",
       conflictModalHistoryDesc:
@@ -423,6 +405,14 @@ export const JA_MESSAGES: AppMessages = {
         "これは非破壊の論理削除です。元ファイルは変更されず、1回の Undo ですべての選択エピソードをまとめて復元できます。",
       bulkDeleteConfirmAction: "削除済みにする",
       cancel: "キャンセル",
+    },
+    timeline: {
+      trimStart: "開始位置を設定 (I)",
+      trimEnd: "終了位置を設定 (O)",
+      splitEpisode: "エピソードを分割 (S)",
+      resetTrim: "トリムをリセット",
+      showTelemetry: "波形グラフを表示",
+      hideTelemetry: "波形グラフを非表示",
     },
     videoWorkspace: {
       focusCameraTooltip: "このカメラをメイン表示（他はワイプ化）",
