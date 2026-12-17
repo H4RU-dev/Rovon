@@ -71,7 +71,9 @@ def post_create_team(
     db: Session = Depends(get_db),
 ) -> TeamSummary:
     """Create a new shared team workspace owned by the authenticated user."""
-    return create_team(db, current_user, payload.name)
+    res = create_team(db, current_user, payload.name)
+    db.commit()
+    return res
 
 
 @team_router.get("/{team_id}", response_model=TeamDetailResponse)
@@ -91,7 +93,9 @@ def patch_team(
 ) -> TeamSummary:
     """Rename a user-created team workspace (owner only)."""
     try:
-        return update_team(db, auth_ctx, payload.name)
+        res = update_team(db, auth_ctx, payload.name)
+        db.commit()
+        return res
     except (TeamNotFoundError, TeamPermissionError, TeamConflictError, TeamValidationError) as exc:
         _raise_team_http_error(exc)
 
@@ -104,7 +108,9 @@ def delete_team_endpoint(
     """Delete an empty user-created team workspace (owner only)."""
     try:
         deleted_id = delete_team(db, auth_ctx)
-        return DeleteTeamResponse(ok=True, deleted_team_id=deleted_id)
+        resp = DeleteTeamResponse(ok=True, deleted_team_id=deleted_id)
+        db.commit()
+        return resp
     except (TeamNotFoundError, TeamPermissionError, TeamConflictError, TeamValidationError) as exc:
         _raise_team_http_error(exc)
 
@@ -121,13 +127,15 @@ def post_add_team_member(
 ) -> TeamMemberSummary:
     """Add an existing user to a team by username with a role and optional custom flags."""
     try:
-        return add_team_member(
+        res = add_team_member(
             db,
             auth_ctx,
             payload.username,
             payload.role,
             payload.custom_permissions,
         )
+        db.commit()
+        return res
     except (TeamNotFoundError, TeamPermissionError, TeamConflictError, TeamValidationError) as exc:
         _raise_team_http_error(exc)
 
@@ -141,13 +149,15 @@ def patch_update_team_member(
 ) -> TeamMemberSummary:
     """Update a team member's role and/or partial permission overrides."""
     try:
-        return update_team_member(
+        res = update_team_member(
             db,
             auth_ctx,
             user_id,
             payload.role,
             payload.custom_permissions,
         )
+        db.commit()
+        return res
     except (TeamNotFoundError, TeamPermissionError, TeamConflictError, TeamValidationError) as exc:
         _raise_team_http_error(exc)
 
@@ -161,7 +171,9 @@ def delete_remove_team_member(
     """Remove a member (requires ``can_manage_members``) or leave the team voluntarily."""
     try:
         remove_team_member(db, auth_ctx, user_id)
-        return RemoveTeamMemberResponse(ok=True, team_id=str(auth_ctx.team.id), user_id=user_id)
+        resp = RemoveTeamMemberResponse(ok=True, team_id=str(auth_ctx.team.id), user_id=user_id)
+        db.commit()
+        return resp
     except (TeamNotFoundError, TeamPermissionError, TeamConflictError, TeamValidationError) as exc:
         _raise_team_http_error(exc)
 
@@ -174,6 +186,8 @@ def post_transfer_ownership(
 ) -> TeamDetailResponse:
     """Transfer team ownership to another existing team member (owner only)."""
     try:
-        return transfer_team_ownership(db, auth_ctx, payload.target_user_id)
+        res = transfer_team_ownership(db, auth_ctx, payload.target_user_id)
+        db.commit()
+        return res
     except (TeamNotFoundError, TeamPermissionError, TeamConflictError, TeamValidationError) as exc:
         _raise_team_http_error(exc)

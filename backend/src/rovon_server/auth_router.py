@@ -236,6 +236,7 @@ def post_logout(
     verify_same_origin_request(request)
     _apply_no_store(response)
     revoke_session_by_token(db, request.cookies.get(SESSION_COOKIE_NAME))
+    db.commit()
     clear_session_cookie(response, request)
     return LogoutResponse(ok=True)
 
@@ -262,6 +263,7 @@ def post_delete_account(
     ) as exc:
         _raise_credential_http_error(exc)
 
+    db.commit()
     clear_session_cookie(response, request)
     return result
 
@@ -279,7 +281,9 @@ def patch_username(
     client_ip = get_client_ip(request)
     try:
         check_change_username_rate_limit(client_ip, str(ctx.user.id))
-        return change_username(db, ctx, payload.username, payload.current_password)
+        res = change_username(db, ctx, payload.username, payload.current_password)
+        db.commit()
+        return res
     except (
         AuthRateLimitError,
         AuthForbiddenError,
@@ -319,6 +323,7 @@ def put_password(
     ) as exc:
         _raise_credential_http_error(exc)
 
+    db.commit()
     set_session_cookie(response, request, raw_token, max_age)
     return result
 
@@ -344,7 +349,9 @@ def patch_profile(
     except AuthCredentialsError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
-    return build_auth_session_response(updated_user, ctx.session)
+    resp = build_auth_session_response(updated_user, ctx.session)
+    db.commit()
+    return resp
 
 
 @auth_router.put("/profile/avatar", response_model=AuthSessionResponse)
@@ -390,7 +397,9 @@ async def put_profile_avatar(
     finally:
         await file.close()
 
-    return build_auth_session_response(updated_user, ctx.session)
+    resp = build_auth_session_response(updated_user, ctx.session)
+    db.commit()
+    return resp
 
 
 @auth_router.delete("/profile/avatar", response_model=AuthSessionResponse)
@@ -413,7 +422,9 @@ def delete_profile_avatar_endpoint(
     except AuthCredentialsError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
-    return build_auth_session_response(updated_user, ctx.session)
+    resp = build_auth_session_response(updated_user, ctx.session)
+    db.commit()
+    return resp
 
 
 @user_router.get("/{user_id}/avatar")
