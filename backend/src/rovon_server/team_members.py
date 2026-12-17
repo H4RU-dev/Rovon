@@ -122,7 +122,10 @@ def create_team(db: Session, user: User, name: str) -> TeamSummary:
     )
     db.add(member)
     db.flush()
-    return build_team_summary(team, member, member_count=1, dataset_count=0)
+    summary = build_team_summary(team, member, member_count=1, dataset_count=0)
+    # Commit before returning so immediate follow-up HTTP requests on the same keep-alive socket see the new team.
+    db.commit()
+    return summary
 
 
 def update_team(db: Session, auth_ctx: AuthorizedTeamContext, name: str) -> TeamSummary:
@@ -134,12 +137,14 @@ def update_team(db: Session, auth_ctx: AuthorizedTeamContext, name: str) -> Team
     auth_ctx.team.updated_at = datetime.now(UTC)
     db.flush()
     member_counts, dataset_counts = load_team_counts(db, [auth_ctx.team.id])
-    return build_team_summary(
+    summary = build_team_summary(
         auth_ctx.team,
         auth_ctx.member,
         member_count=member_counts.get(auth_ctx.team.id, 0),
         dataset_count=dataset_counts.get(auth_ctx.team.id, 0),
     )
+    db.commit()
+    return summary
 
 
 def delete_team(db: Session, auth_ctx: AuthorizedTeamContext) -> str:
@@ -158,6 +163,7 @@ def delete_team(db: Session, auth_ctx: AuthorizedTeamContext) -> str:
     deleted_id = str(auth_ctx.team.id)
     db.delete(auth_ctx.team)
     db.flush()
+    db.commit()
     return deleted_id
 
 

@@ -138,24 +138,26 @@ function HeaderBarInner({
 
         <Link
           to="/datasets"
+          aria-label={messages.studio.backToDatasets}
+          title={messages.studio.backToDatasets}
           className="inline-flex h-7 shrink-0 items-center gap-1 rounded px-1.5 text-xs font-medium text-neutral-600 transition-colors duration-100 hover:bg-neutral-100 hover:text-neutral-950 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
         >
           <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} />
-          <span>{messages.studio.backToDatasets}</span>
+          <span className="hidden md:inline">{messages.studio.backToDatasets}</span>
         </Link>
 
         {teamName && (
           <>
-            <span className="hidden text-neutral-300 sm:inline dark:text-neutral-700">/</span>
+            <span className="hidden text-neutral-300 md:inline dark:text-neutral-700">/</span>
             {teamId ? (
               <Link
                 to={`/teams/${encodeURIComponent(teamId)}`}
-                className="hidden max-w-[140px] truncate rounded px-1 py-0.5 text-xs font-medium text-neutral-500 transition-colors duration-100 hover:bg-neutral-100 hover:text-neutral-950 sm:inline dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
+                className="hidden max-w-[140px] truncate rounded px-1 py-0.5 text-xs font-medium text-neutral-500 transition-colors duration-100 hover:bg-neutral-100 hover:text-neutral-950 md:inline dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
               >
                 {teamName}
               </Link>
             ) : (
-              <span className="hidden max-w-[140px] truncate text-xs font-medium text-neutral-500 sm:inline dark:text-neutral-400">
+              <span className="hidden max-w-[140px] truncate text-xs font-medium text-neutral-500 md:inline dark:text-neutral-400">
                 {teamName}
               </span>
             )}
@@ -166,7 +168,7 @@ function HeaderBarInner({
 
         <span
           title={datasetName}
-          className="max-w-[140px] truncate text-[13px] font-semibold text-neutral-950 sm:max-w-[220px] md:max-w-xs dark:text-neutral-50"
+          className="min-w-[48px] max-w-[140px] truncate text-[13px] font-semibold text-neutral-950 sm:max-w-[220px] md:max-w-xs dark:text-neutral-50"
         >
           {datasetName}
         </span>

@@ -114,6 +114,6 @@ flowchart TD
 | レイヤー | ファイル | 責務 |
 | :--- | :--- | :--- |
 | **Backend 競合制御** | `editor_common.py`, `editor.py`, `editor_clips.py`, `history_manager.py`, `episode_queries.py`, `router_common.py`, `episode_router.py` | 必須 `expected_version`、`resolve_optimistic_concurrency`、3-Way Undo/Redo、型付き 409 レスポンス |
-| **Backend プレゼンス・SSE** | `presence.py`, `presence_locks.py`, `presence_router.py`, `realtime.py`, `authorization.py`, `dataset_router.py`, `team_members.py` | ソフトプレゼンス TTL/ハートビート、`DatasetEventHub`、`has_actor` ABA 保護、`permissions_changed` SSE |
+| **Backend プレゼンス・SSE** | `presence.py`, `presence_common.py`, `presence_router.py`, `realtime.py`, `authorization.py`, `dataset_router.py`, `team_members.py` | ソフトプレゼンス TTL/ハートビート、`DatasetEventHub`、`has_actor` ABA 保護、`permissions_changed` SSE |
 | **Frontend 同期・状態** | `lib/collaboration.ts`, `lib/useEpisodePresence.ts`, `components/studio/useStudioEvents.ts`, `useStudioMutations.ts`, `useStudioResultAppliers.ts`, `useConflictResolution.ts` | 派生 dirty 判定、部分「最新を反映」、Ref 安定化 SSE 購読・再接続再同期、409 解決処理 |
 | **Frontend UI** | `components/CurationStudio.tsx`, `HeaderBar.tsx`, `studio/StudioNotificationBanner.tsx`, `inspector/EditTab.tsx`, `inspector/CollaborationBanners.tsx`, `CollaboratorsPopover.tsx`, `ConflictResolutionDialog.tsx` | 全幅通知バー、SSE 接続状態バッジ、ソフトプレゼンス表示、理由別 409 モーダル |

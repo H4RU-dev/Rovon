@@ -167,7 +167,7 @@ flowchart LR
 | **API ルータ** | `routers.py`, `auth_router.py`, `team_router.py`, `dataset_router.py`, `episode_router.py`, `media_router.py`, `presence_router.py`, `storage_router.py`, `router_common.py` | リクエスト検証、RBAC 注入、ドメイン例外から HTTP（`401`/`403`/`404`/`409`）への変換 |
 | **認証・RBAC・チーム** | `auth.py`, `auth_security.py`, `session_service.py`, `rate_limit.py`, `authorization.py`, `profile.py`, `teams.py`, `team_common.py`, `team_members.py`, `team_datasets.py`, `team_cli.py` | `rovon_session` 認証、`scrypt`、CSRF/レート制限、`Team → Dataset` RBAC、WebP アバター無害化 |
 | **取込・スキャン・検索** | `importer.py`, `import_validation.py`, `upload_stream.py`, `scanner.py`, `scanner_metadata.py`, `services.py`, `dataset_queries.py`, `episode_queries.py`, `telemetry_queries.py` | 取込境界防御、LeRobot v3.0+ 解析、Keyset ページング、プレビュー/テレメトリ取得 |
-| **編集・同期** | `editor_common.py`, `editor.py`, `editor_clips.py`, `history_manager.py`, `order_key.py`, `presence.py`, `presence_locks.py`, `realtime.py` | 3-Way 楽観的ロック、Base-62 キー、O(1) Undo/Redo、ソフトプレゼンス、`LISTEN/NOTIFY` SSE Hub |
+| **編集・同期** | `editor_common.py`, `editor.py`, `editor_clips.py`, `history_manager.py`, `order_key.py`, `presence.py`, `presence_common.py`, `realtime.py` | 3-Way 楽観的ロック、Base-62 キー、O(1) Undo/Redo、ソフトプレゼンス、`LISTEN/NOTIFY` SSE Hub |
 | **メディア・キャッシュ・出力** | `media_paths.py`, `video_frame.py`, `video_sprites.py`, `telemetry_blocks.py`, `cache_file_utils.py`, `storage.py`, `storage_stats.py`, `exporter.py`, `export_jobs.py`, `export_parquet.py`, `export_types.py`, `video_export.py` | Range 動画配信、単フレーム抽出、`10×10` WebP スプライト、`TLB1` ブロック、容量集計、ZIP エクスポート |
 | **永続化・スキーマ** | `database.py`, `migrations.py`, `models.py` | PostgreSQL SQLAlchemy 2.0 ORM、カラム検査付き冪等マイグレーション、Pydantic v2 モデル |
 

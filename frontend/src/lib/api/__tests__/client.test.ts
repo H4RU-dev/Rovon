@@ -65,11 +65,11 @@ describe("api client", () => {
     expect(
       await parseErrorMessage(
         new Response(
-          JSON.stringify({ detail: { message: "Locked by Alice", code: "episode_locked" } }),
-          { status: 423 },
+          JSON.stringify({ detail: { message: "Conflict on episode version", code: "version_conflict" } }),
+          { status: 409 },
         ),
       ),
-    ).toBe("Locked by Alice");
+    ).toBe("Conflict on episode version");
 
     expect(
       await parseErrorMessage(new Response("Plain error", { status: 500 })),

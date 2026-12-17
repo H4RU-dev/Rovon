@@ -635,7 +635,7 @@ class UserSession(Base):
 
 
 class EpisodePresence(Base):
-    """Per-tab active presence and optional lease-based exclusive lock on curated episodes."""
+    """Per-tab active soft presence on curated episodes (legacy lock columns retained for schema compatibility)."""
 
     __tablename__ = "episode_presence"
     __table_args__ = (

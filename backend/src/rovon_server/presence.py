@@ -17,7 +17,7 @@ from .models import (
     PresenceUpdateResponse,
     TeamPresenceResponse,
 )
-from .presence_locks import (
+from .presence_common import (
     PRESENCE_LEASE_TTL_S,
     PRESENCE_MODE_EDITING,
     PRESENCE_MODE_VIEWING,
