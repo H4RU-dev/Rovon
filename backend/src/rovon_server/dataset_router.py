@@ -205,12 +205,14 @@ def post_scan(
         ).all()
     )
     filtered_ids = [ds_id for ds_id in result.dataset_ids if ds_id in visible_ids]
-    return ScanResult(
+    resp = ScanResult(
         datasets_scanned=len(filtered_ids),
         episodes_indexed=result.episodes_indexed,
         dataset_ids=filtered_ids,
         errors=result.errors,
     )
+    db.commit()
+    return resp
 
 
 @router.get("/workspace/bootstrap", response_model=WorkspaceBootstrapResponse)
@@ -255,7 +257,9 @@ def delete_dataset_endpoint(
     db: Session = Depends(get_db),
 ) -> DeleteDatasetResponse:
     """Delete a dataset from the team (unlinking symlinks safely without deleting link targets)."""
-    return delete_dataset(db, auth_ctx, delete_files=delete_files)
+    res = delete_dataset(db, auth_ctx, delete_files=delete_files)
+    db.commit()
+    return res
 
 
 @router.post("/datasets/{dataset_id}/move", response_model=DatasetSummary)
@@ -266,7 +270,9 @@ def post_move_dataset(
 ) -> DatasetSummary:
     """Move a dataset to another team where the user has import permission."""
     try:
-        return move_dataset_to_team(db, auth_ctx, payload.target_team_id)
+        res = move_dataset_to_team(db, auth_ctx, payload.target_team_id)
+        db.commit()
+        return res
     except (TeamNotFoundError, TeamPermissionError, TeamConflictError, TeamValidationError) as exc:
         _raise_team_http_error(exc)
 

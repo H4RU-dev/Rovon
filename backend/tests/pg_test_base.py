@@ -105,15 +105,33 @@ class PostgreSQLTransactionTestCase(unittest.TestCase):
         self._authenticated_username: str | None = None
         self.connection = get_engine().connect()
         self.outer_tx = self.connection.begin()
-        self.db = Session(
+        self._db_lock = threading.RLock()
+        db_lock = self._db_lock
+
+        class _LockedTestSession(Session):
+            def begin_nested(self, *args: object, **kwargs: object):  # type: ignore[override]
+                with db_lock:
+                    return super().begin_nested(*args, **kwargs)  # type: ignore[arg-type]
+
+            def commit(self) -> None:
+                with db_lock:
+                    super().commit()
+
+            def rollback(self) -> None:
+                with db_lock:
+                    super().rollback()
+
+            def flush(self, objects: object = None) -> None:
+                with db_lock:
+                    super().flush(objects)  # type: ignore[arg-type]
+
+        self.db = _LockedTestSession(
             bind=self.connection,
             autoflush=False,
             autocommit=False,
             expire_on_commit=False,
             join_transaction_mode="create_savepoint",
         )
-
-        self._db_lock = threading.Lock()
 
         def _override_get_db() -> Iterator[Session]:
             # Isolate each HTTP request inside a nested SAVEPOINT so 4xx HTTPExceptions

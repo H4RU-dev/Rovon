@@ -90,6 +90,41 @@ class ApiContractIntegrationTests(PostgreSQLTransactionTestCase):
         self.assertEqual(status_missing, 404)
         self.assertIn("detail", json.loads(body_missing))
 
+    def test_mutating_endpoints_persist_before_response_for_sequential_reads(self) -> None:
+        """Verify auth and team mutations are committed and immediately visible on follow-up GETs."""
+        self.authenticate_test_user()
+
+        status_create, _, body_create = self.request(
+            "POST",
+            "/api/teams",
+            json_body={"name": "Sequential Persist Team"},
+        )
+        self.assertEqual(status_create, 201)
+        team_id = json.loads(body_create)["id"]
+
+        status_list, _, body_list = self.request("GET", "/api/teams")
+        self.assertEqual(status_list, 200)
+        team_ids = [t["id"] for t in json.loads(body_list)]
+        self.assertIn(team_id, team_ids)
+
+        status_patch, _, body_patch = self.request(
+            "PATCH",
+            f"/api/teams/{team_id}",
+            json_body={"name": "Sequential Renamed Team"},
+        )
+        self.assertEqual(status_patch, 200)
+        self.assertEqual(json.loads(body_patch)["name"], "Sequential Renamed Team")
+
+        status_detail, _, body_detail = self.request("GET", f"/api/teams/{team_id}")
+        self.assertEqual(status_detail, 200)
+        self.assertEqual(json.loads(body_detail)["team"]["name"], "Sequential Renamed Team")
+
+        status_delete, _, _ = self.request("DELETE", f"/api/teams/{team_id}")
+        self.assertEqual(status_delete, 200)
+
+        status_after_delete, _, _ = self.request("GET", f"/api/teams/{team_id}")
+        self.assertEqual(status_after_delete, 404)
+
 
 if __name__ == "__main__":
     unittest.main()

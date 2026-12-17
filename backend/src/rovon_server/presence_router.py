@@ -60,7 +60,7 @@ def put_dataset_presence(
     db: Session = Depends(get_db),
 ) -> PresenceUpdateResponse:
     """Heartbeat or switch active soft-presence episode."""
-    return upsert_dataset_presence(
+    res = upsert_dataset_presence(
         db,
         dataset_id=dataset_id,
         team=auth_ctx.team,
@@ -69,6 +69,8 @@ def put_dataset_presence(
         can_edit=bool(auth_ctx.permissions.can_edit),
         episode_id=payload.episode_id,
     )
+    db.commit()
+    return res
 
 
 @presence_router.delete(
@@ -83,6 +85,7 @@ def delete_dataset_presence(
 ) -> dict[str, bool]:
     """Explicitly leave presence and release any active lock for this browser tab."""
     removed = leave_dataset_presence(db, dataset_id=dataset_id, actor_id=actor_id)
+    db.commit()
     return {"ok": True, "removed": removed}
 
 
@@ -108,6 +111,7 @@ def post_leave_dataset_presence(
         build_scoped_actor_id(auth_ctx.user.id, raw_actor) if raw_actor else header_actor_id
     )
     removed = leave_dataset_presence(db, dataset_id=dataset_id, actor_id=scoped_actor)
+    db.commit()
     return {"ok": True, "removed": removed}
 
 
