@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from .auth import require_authenticated_user
@@ -13,6 +13,8 @@ from .models import (
     CreateTeamRequest,
     DeleteTeamResponse,
     RemoveTeamMemberResponse,
+    TeamActivityResponse,
+    TeamAuditCategory,
     TeamDetailResponse,
     TeamMemberSummary,
     TeamSummary,
@@ -21,6 +23,7 @@ from .models import (
     UpdateTeamRequest,
     UpdateTeamSettingsRequest,
 )
+from .team_activity import list_team_activity
 from .teams import (
     TeamConflictError,
     TeamNotFoundError,
@@ -83,6 +86,26 @@ def get_team(
 ) -> TeamDetailResponse:
     """Fetch team workspace metadata and member roster."""
     return get_team_detail(db, auth_ctx)
+
+
+@team_router.get("/{team_id}/activity", response_model=TeamActivityResponse)
+def get_team_activity(
+    category: TeamAuditCategory | None = Query(default=None),
+    q: str | None = Query(default=None),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
+    auth_ctx: AuthorizedTeamContext = Depends(require_team_permission("can_view")),
+    db: Session = Depends(get_db),
+) -> TeamActivityResponse:
+    """Fetch paginated audit activity logs for a team workspace."""
+    return list_team_activity(
+        db,
+        auth_ctx,
+        category=category,
+        query=q,
+        offset=offset,
+        limit=limit,
+    )
 
 
 @team_router.patch("/{team_id}", response_model=TeamSummary)

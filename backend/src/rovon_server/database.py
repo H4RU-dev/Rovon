@@ -676,6 +676,54 @@ class EpisodePresence(Base):
     )
 
 
+class TeamAuditLog(Base):
+    """Persistent audit trail of team workspace, membership, and dataset lifecycle events."""
+
+    __tablename__ = "team_audit_logs"
+    __table_args__ = (
+        Index("idx_team_audit_logs_team_created", "team_id", "created_at", "id"),
+        Index(
+            "idx_team_audit_logs_team_category_created",
+            "team_id",
+            "category",
+            "created_at",
+            "id",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    team_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("teams.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    category: Mapped[str] = mapped_column(Text, nullable=False)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    actor_username: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actor_display_name: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_type: Mapped[str] = mapped_column(Text, nullable=False)
+    target_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_name: Mapped[str] = mapped_column(Text, nullable=False)
+    details: Mapped[dict[str, object]] = mapped_column(
+        JSONB,
+        nullable=False,
+        default=dict,
+        server_default=text("'{}'::jsonb"),
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        default=lambda: datetime.now(UTC),
+    )
+
+
 def get_engine(database_url: str | None = None) -> Engine:
     """Return a lazily initialized SQLAlchemy Engine for PostgreSQL."""
     global _engine, _engine_url, _session_factory

@@ -293,6 +293,16 @@ export interface AppMessages {
       colDetails: string;
       emptyTitle: string;
       emptyDesc: string;
+      loading: string;
+      loadError: string;
+      loadMore: string;
+      unknownActor: string;
+      actionDatasetMoved: string;
+      actionDatasetDeleted: string;
+      detailMovedTo: string;
+      detailMovedFrom: string;
+      detailDeletedWithFiles: string;
+      detailDeletedDbOnly: string;
     };
     general: {
       renameSystemDesc: string;
