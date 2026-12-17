@@ -16,6 +16,7 @@ from .authorization import AuthorizedDatasetContext, authorize_team_access, pars
 from .database import CuratedEpisode, Dataset, Team, get_cache_dir, get_datasets_dir
 from .models import CameraInfo, DatasetSummary, DeleteDatasetResponse
 from .realtime import emit_access_change_in_tx
+from .team_activity import record_team_audit_log
 from .team_common import TeamConflictError, TeamValidationError
 from .telemetry_blocks import get_telemetry_cache_namespace
 from .video_sprites import get_sprite_cache_namespace
@@ -122,9 +123,38 @@ def move_dataset_to_team(
         new_root_path = f"{target_ctx.team.id}/{auth_ctx.dataset.id}"
 
     old_team_id = auth_ctx.dataset.team_id
+    old_team_name = auth_ctx.team.name
     auth_ctx.dataset.team_id = target_ctx.team.id
     auth_ctx.dataset.root_path = new_root_path
     auth_ctx.dataset.updated_at = datetime.now(UTC).isoformat()
+    move_details: dict[str, object] = {
+        "source_team_id": str(old_team_id),
+        "source_team_name": old_team_name,
+        "target_team_id": str(target_ctx.team.id),
+        "target_team_name": target_ctx.team.name,
+    }
+    record_team_audit_log(
+        db,
+        team_id=old_team_id,
+        category="dataset",
+        action="dataset.moved",
+        actor=auth_ctx.user,
+        target_type="dataset",
+        target_id=auth_ctx.dataset.id,
+        target_name=auth_ctx.dataset.name,
+        details=move_details,
+    )
+    record_team_audit_log(
+        db,
+        team_id=target_ctx.team.id,
+        category="dataset",
+        action="dataset.moved",
+        actor=auth_ctx.user,
+        target_type="dataset",
+        target_id=auth_ctx.dataset.id,
+        target_name=auth_ctx.dataset.name,
+        details=move_details,
+    )
     emit_access_change_in_tx(
         db,
         team_id=old_team_id,
@@ -219,6 +249,8 @@ def delete_dataset(
 ) -> DeleteDatasetResponse:
     """Delete a dataset's database records (and optionally local files/symlink)."""
     dataset_id = auth_ctx.dataset.id
+    dataset_name = auth_ctx.dataset.name
+    total_episodes = int(auth_ctx.dataset.total_episodes or 0)
     team_id = auth_ctx.team.id
     stored_root_path = auth_ctx.dataset.root_path
     cameras_json = auth_ctx.dataset.cameras_json
@@ -238,6 +270,21 @@ def delete_dataset(
         stored_root_path,
         delete_files=delete_files,
     )
+    record_team_audit_log(
+        db,
+        team_id=team_id,
+        category="dataset",
+        action="dataset.deleted",
+        actor=auth_ctx.user,
+        target_type="dataset",
+        target_id=dataset_id,
+        target_name=dataset_name,
+        details={
+            "deleted_files": bool(deleted_files),
+            "total_episodes": total_episodes,
+        },
+    )
+    db.flush()
     return DeleteDatasetResponse(
         ok=True,
         dataset_id=dataset_id,

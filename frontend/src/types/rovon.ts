@@ -619,3 +619,72 @@ export interface ClearPreviewCacheResponse {
   telemetry_deleted_files: number;
   summary: StorageSummaryResponse;
 }
+
+export type TeamAuditCategory = "member" | "dataset" | "team";
+
+export type TeamAuditAction =
+  | "dataset.moved"
+  | "dataset.deleted"
+  | "member.added"
+  | "member.role_updated"
+  | "member.removed"
+  | "team.renamed"
+  | "team.settings_updated"
+  | "team.ownership_transferred";
+
+export type TeamAuditTargetType = "dataset" | "user" | "team";
+
+export interface TeamAuditActor {
+  user_id: string | null;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+}
+
+export interface DatasetMovedAuditDetails {
+  source_team_id: string;
+  source_team_name: string;
+  target_team_id: string;
+  target_team_name: string;
+}
+
+export interface DatasetDeletedAuditDetails {
+  deleted_files: boolean;
+  total_episodes?: number;
+}
+
+export type TeamAuditDetails =
+  | DatasetMovedAuditDetails
+  | DatasetDeletedAuditDetails
+  | Record<string, unknown>;
+
+export interface TeamAuditLogEntry {
+  id: string;
+  team_id: string;
+  category: TeamAuditCategory;
+  action: TeamAuditAction;
+  actor: TeamAuditActor;
+  target_type: TeamAuditTargetType;
+  target_id: string | null;
+  target_name: string;
+  details: TeamAuditDetails;
+  created_at: string;
+}
+
+export interface TeamActivityQueryParams {
+  category?: TeamAuditCategory;
+  q?: string;
+  offset?: number;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface TeamActivityResponse {
+  team_id: string;
+  items: TeamAuditLogEntry[];
+  total_count: number;
+  offset: number;
+  limit: number;
+  has_more: boolean;
+  next_cursor?: string | null;
+}
