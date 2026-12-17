@@ -25,7 +25,7 @@ except ImportError:
     from test_curation_and_export import TEST_FPS, _create_real_lerobot_dataset
 
 
-class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
+class TestSoftPresence(PostgreSQLTransactionTestCase):
     def setUp(self) -> None:
         super().setUp()
         self.tmp_dir = tempfile.TemporaryDirectory(prefix="rovon_pg_presence_")
@@ -275,7 +275,7 @@ class TestPresenceAndLocks(PostgreSQLTransactionTestCase):
         self.assertEqual(st_skip2, 200)
         self.assertFalse(json.loads(body_skip2)["can_undo"])
 
-    def test_auto_lock_endpoints_removed_and_soft_presence_team_summary(self) -> None:
+    def test_soft_presence_team_summary_and_removed_legacy_routes(self) -> None:
         episodes = self._list_episodes()
         ep0_id = str(episodes[0]["id"])
 

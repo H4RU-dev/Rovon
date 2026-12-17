@@ -81,7 +81,7 @@ def delete_dataset_presence(
     actor_id: str = Depends(get_actor_id),
     db: Session = Depends(get_db),
 ) -> dict[str, bool]:
-    """Explicitly leave presence and release any active lock for this browser tab."""
+    """Explicitly leave soft presence for this browser tab."""
     removed = leave_dataset_presence(db, dataset_id=dataset_id, actor_id=actor_id)
     return {"ok": True, "removed": removed}
 

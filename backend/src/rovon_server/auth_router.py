@@ -155,6 +155,7 @@ def post_register(
     except AuthConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
+    db.commit()
     set_session_cookie(response, request, raw_token, max_age)
     return session_resp
 
@@ -189,6 +190,7 @@ def post_login(
     except AuthCredentialsError as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
+    db.commit()
     set_session_cookie(response, request, raw_token, max_age)
     return session_resp
 
@@ -219,6 +221,7 @@ def post_dev_login(
     except AuthDisabledError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found") from exc
 
+    db.commit()
     set_session_cookie(response, request, raw_token, max_age)
     return session_resp
 

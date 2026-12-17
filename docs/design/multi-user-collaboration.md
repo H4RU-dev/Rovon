@@ -114,6 +114,6 @@ flowchart TD
 | Layer | Files | Responsibility |
 | :--- | :--- | :--- |
 | **Backend Concurrency** | `editor_common.py`, `editor.py`, `editor_clips.py`, `history_manager.py`, `episode_queries.py`, `router_common.py`, `episode_router.py` | Required `expected_version`, `resolve_optimistic_concurrency`, 3-way Undo/Redo, typed `409` error formatting |
-| **Backend Presence & SSE** | `presence.py`, `presence_locks.py`, `presence_router.py`, `realtime.py`, `authorization.py`, `dataset_router.py`, `team_members.py` | Soft presence TTL/heartbeat, `DatasetEventHub`, `has_actor` ABA guard, `permissions_changed` SSE, member presence sync |
+| **Backend Presence & SSE** | `presence.py`, `presence_common.py`, `presence_router.py`, `realtime.py`, `authorization.py`, `dataset_router.py`, `team_members.py` | Soft presence TTL/heartbeat, `DatasetEventHub`, `has_actor` ABA guard, `permissions_changed` SSE, member presence sync |
 | **Frontend Sync & State** | `lib/collaboration.ts`, `lib/useEpisodePresence.ts`, `components/studio/useStudioEvents.ts`, `useStudioMutations.ts`, `useStudioResultAppliers.ts`, `useConflictResolution.ts` | Derived dirty state, partial "Apply latest", stable ref-based SSE & reconnect resync, `409` handling |
 | **Frontend UI** | `components/CurationStudio.tsx`, `HeaderBar.tsx`, `studio/StudioNotificationBanner.tsx`, `inspector/EditTab.tsx`, `inspector/CollaborationBanners.tsx`, `CollaboratorsPopover.tsx`, `ConflictResolutionDialog.tsx` | Full-width notification banner, SSE status pill, soft-presence indicators, reason-aware 409 dialog |

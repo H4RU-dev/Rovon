@@ -46,7 +46,7 @@ def prune_expired_presence(
     episode_ids: Sequence[uuid.UUID] | None = None,
     now: datetime | None = None,
 ) -> int:
-    """Delete expired presence lease rows and return the number removed."""
+    """Delete expired presence rows and return the number removed."""
     cutoff = now or datetime.now(UTC)
     stmt = delete(EpisodePresence).where(EpisodePresence.expires_at <= cutoff)
     if dataset_id is not None:
