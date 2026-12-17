@@ -6,232 +6,217 @@
 
 English | [日本語](./README.ja.md)
 
-**Rovon** is a unified dataset inspection and curation platform for heterogeneous robotics and physical AI, developed by **Rovon-AI** (`Rovon-AI/rovon`).
-It provides fast indexing for local **LeRobot v3.0+** datasets, 60fps synchronized multi-camera video playback, interactive time-series telemetry visualization, and non-destructive dataset curation and export.
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](./LICENSE)
+![LeRobot v3.0+](https://img.shields.io/badge/LeRobot-v3.0%2B-orange)
+![Python 3.11–3.13](https://img.shields.io/badge/Python-3.11%E2%80%933.13-blue)
+![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-green)
+[![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bNm4q7dyn)
+[![X](https://img.shields.io/badge/X-@Rovon__ai-000000?logo=x&logoColor=white)](https://x.com/Rovon_ai)
+
+**Rovon** (`Rovon-AI/rovon`) is a web platform for inspecting, curating, and collaborating on **LeRobot v3.0+** robotics datasets. It reads and writes standard Parquet, MP4, and JSON files directly—without depending on `lerobot` or `torch`—and serves both the API and UI from a single-origin FastAPI process.
+
+<!--
+  Demo Media Placeholder:
+  GitHub READMEs may not expand relative-path MP4 files into an inline video player.
+  When publishing, upload the MP4 to a GitHub Issue/PR comment and replace `src` with the generated URL.
+  <p align="center">
+    <video src="./docs/images/rovon-demo.mp4" controls width="840"></video>
+  </p>
+-->
 
 ---
 
-## Key Features
+## What You Can Do
 
-- **Reference-Separated LeRobot v3.0+ Loader**: Reads metadata, time-series data, and concatenated camera MP4 shards directly using standard Parquet, MP4, and JSON specifications—without depending on `lerobot` or `torch`.
-- **Two-Layer Non-Destructive Curation on PostgreSQL**: Separates immutable source episode metadata from curated edit states (Trim / Split / Merge / Soft Delete). Re-scanning datasets preserves all existing edits and history.
-- **Zero-Latency Switching & 60fps Synchronized Playback**:
-  - Loads workspace datasets and paginated episode slices (`200` per page) in a single bootstrap request with SQL-aggregated dataset counts, virtualized sidebar rendering, and neighbor prefetching—keeping DOM size constant and arrow-key navigation responsive even at 10,000–100,000 episodes.
-  - Combines lazy-generated, disk-cached `10×10` WebP sprite sheets and `TLB1` binary telemetry blocks (`100` source episodes per block) with fast-keyframe fallback, zero-rerender `<canvas>` / `uPlot` updates (`SpritePreviewStore`, `TelemetryBlockStore`), and instant task metadata syncing (`InspectorPane`), plus `preload="metadata"` video reuse and multi-clip synchronization barriers for seamless scrubbing and playback.
-- **Authentication Gate & Dev Mode**: PostgreSQL-backed session authentication (`HttpOnly` cookies, `scrypt` password hashing, strict 5–20 half-width alphanumeric passwords, permanent physical account deletion with two-step confirmation and password re-authentication under **Settings → Account**, and an opt-in local-only Dev Mode via `ROVON_DEV_AUTH_MODE=true`).
-- **Team Workspaces & Granular RBAC**: Unified `Team → Dataset` workspace model with automatic `Personal` workspaces per user, a shared `Default` team for existing datasets, team switching, direct member management by username, 4 base roles (`owner` / `admin` / `editor` / `viewer`) plus `custom` and per-member permission overrides (`can_edit`, `can_import`, `can_export`, `can_delete_dataset`, `can_move_dataset`, `can_manage_members`), dataset moving across teams, symlink-safe dataset deletion, and full backend authorization across REST, media, sprite, `TLB1`, SSE, and export endpoints.
-- **Real-Time Soft Presence & Optimistic Concurrency**: Live collaborator avatars on episode rows, datasets catalog, and Studio header popover (with jump-to-episode and lease TTL `45s`, `15s` heartbeat), automatic live syncing during clean playback, derived dirty-draft preservation with partial `Apply latest` merging, safe 3-way server auto-merge for independent `task` and `clips` edits, typed 409 diff-comparison modal (adopt latest / overwrite / skip history conflict, with safe overwrite blocking for `deleted` and `structure_changed` conflicts), and `Updated by` episode attribution.
-- **Multi-Page Workspace & Responsive 3-Pane Robotics Inspection Studio** (Desktop 3-pane layout & mobile/tablet slide-over drawers):
-  - **Workspace & Settings Pages**: Multi-page navigation across `Home` (recent datasets & interactive onboarding), `Datasets` (searchable/sortable catalog), `Teams` (member management, granular RBAC permissions, dataset transfer), and `Settings` (public profile & avatar, username & password changes, Light/Dark/System theme, Japanese/English language selector, playback defaults, team-scoped Storage & Cache management, account deletion).
-  - **Header (Curation Studio)**: Back-to-datasets / team breadcrumbs, read-only role badge, Undo / Redo (up to 30 steps), dataset rescan, keyboard shortcut reference, quick playback/theme settings (autoplay on select, show deleted episodes), and account/logout menu.
-  - **Left Pane (Episode List & Import)**: LeRobot v3.0+ ZIP archive upload import (with archive security validation and automatic indexing), clean ZIP export, instant search filter, and multi-episode selection for merging.
-  - **Center Pane (Camera Grid & Timeline)**: Dynamic multi-camera grid layout, collapsible multi-axis time-series waveform graph overlaying `observation.state` and `action` with live per-dimension playhead readouts (`All` / `Graph` scope toggle, checkbox axis selector, and click/drag seeking), one-click timeline edit icons (Trim In, Trim Out, Split, Reset), playback speed control (`0.5x / 1x / 1.5x / 2x`), and frame stepping.
-  - **Right Pane (Inspector, closed by default — toggleable from the header)**: `Overview` (task text, soft delete/restore, camera and feature dimensions, collapsible Parquet schema) and `Edit` (exact-frame Trim, task editing, Split, and merged clip reordering/unmerging).
-- **Frame-Exact LeRobot v3.0+ ZIP Export**:
-  - Reconstructs Parquet rows and MP4 video frames with zero frame drift across active curated clips, re-indexing `episode_index`, `frame_index`, `timestamp`, and `meta/tasks.parquet` into a clean LeRobot v3.0+ ZIP archive.
-  - Uses keyframe seeking with presentation-timestamp frame selection and per-camera parallel re-encoding so export time scales linearly with output frame count.
+### 1. Multimodal Inspection Studio (robotics visualizer workflow)
+- **60fps Synchronized Playback**: Play back multi-camera video (`0.5x`–`2x` speed, frame stepping) smoothly in the browser without UI stutter.
+- **Flexible Camera Workspace**: Arrange cameras with horizontal/vertical splits, drag-and-drop reordering, resizable dividers, Focus (pin one camera large with others as draggable PiP), Solo view (`Esc`), and one-click `Reset layout`.
+- **Telemetry & Fast Episode Browsing**: Inspect `observation.state` / `action` waveforms with click-and-drag seeking, and flip through 10,000–100,000 episodes quickly with arrow keys.
 
----
+### 2. Non-Destructive Timeline Curation & Frame-Exact Export (DAW / video-editor workflow)
+- **Source Files Stay Untouched**: Curated edits are stored separately from the original dataset on disk, so re-scanning datasets preserves existing edits.
+- **Timeline Editing**: Trim (`I` / `O`), Split (`S`), Merge multiple episodes, edit task instructions, soft-delete, and use up to 30 levels of per-tab Undo / Redo.
+- **Frame-Exact LeRobot v3.0+ ZIP Export**: Export trimmed and merged episodes as a re-indexed, training-ready LeRobot v3.0+ ZIP archive without frame drift.
 
-## Directory Structure
+### 3. Team Governance & Real-Time Collaboration (Git / collaborative web-app workflow)
+- **Team Workspaces & Granular Permissions**: Organize datasets under `Personal` and shared teams with role-based access control and per-member permission overrides.
+- **Live Presence & Sync**: See which teammates are viewing or editing an episode, jump to their active episode in one click, and receive live updates while browsing.
+- **Safe Concurrent Editing**: Independent edits (such as task text vs. clip trims) merge automatically; conflicting edits open a diff modal to adopt latest, overwrite, or skip.
 
-```text
-Rovon/
-├── README.md                 # English documentation
-├── README.ja.md              # Japanese documentation
-├── CONTRIBUTING.md           # Contribution & architecture guide
-├── LICENSE                   # Apache License 2.0
-├── .env.example              # Environment variable template
-├── docs/                     # Architecture, schema, API, and design docs (EN & JA under docs/ja/) + images
-├── backend/                  # FastAPI backend (API + static SPA serving), PostgreSQL ORM, and LeRobot I/O
-├── frontend/                 # Vite + React 19 + React Router SPA frontend UI (builds to frontend/dist/)
-├── scripts/                  # Script
-└── data/datasets/            # Local datasets directory (ignored by Git)
-```
-
----
-
-## Prerequisites
-
-- **PostgreSQL** (running server with a created database and user)
-- **uv** (Python package & environment manager, Python 3.11–3.13; Backend pins `3.12` via `.python-version`)
-- **Node.js** 22+ (`22.12+` recommended) & **npm**
+<!--
+  Studio Screenshot Placeholder (uncomment and update the path once added)
+  <p align="center">
+    <img src="./docs/images/studio-overview.png" alt="Rovon Curation Studio" width="840" />
+  </p>
+-->
 
 ---
 
 ## Quick Start
 
-Unless noted otherwise, run commands from the `Rovon/` repository root (paths are resolved relative to script locations and also work when invoked from other directories).
+### Prerequisites
+- **PostgreSQL** (16+ recommended)
+- **uv** (Python 3.11–3.13; backend pins `3.12` via `.python-version`)
+- **Node.js** 22+ (`22.12+` recommended) & **npm**
 
-### 1. Set Up PostgreSQL and `DATABASE_URL`
+Run all commands below from the `Rovon/` repository root.
 
-#### 1-1. Install and Start PostgreSQL
+### 1. Start PostgreSQL & Configure `.env`
 
-If PostgreSQL is not installed yet, install and start it for your OS:
-
-- **Ubuntu / Debian**:
-  ```bash
-  sudo apt update && sudo apt install -y postgresql postgresql-contrib
-  sudo systemctl enable --now postgresql
-  ```
-- **macOS (Homebrew)**:
-  ```bash
-  brew install postgresql@16
-  brew services start postgresql@16
-  ```
-  *Note: If `psql` is not found, add `$(brew --prefix postgresql@16)/bin` to your `PATH`.*
-- **Windows**:
-  Install via the [official PostgreSQL installer](https://www.postgresql.org/download/windows/) or `winget`:
-  ```powershell
-  winget install PostgreSQL.PostgreSQL.16
-  ```
-- **Docker (alternative to local installation)**:
-  ```bash
-  docker run -d --name rovon-postgres \
-    -e POSTGRES_USER=rovon \
-    -e POSTGRES_PASSWORD=your_password \
-    -e POSTGRES_DB=rovon \
-    -p 5432:5432 \
-    -v rovon_pgdata:/var/lib/postgresql/data \
-    postgres:16
-  ```
-  *If using Docker, the user and database are created automatically, so you can skip step **1-2**.*
-
-#### 1-2. Create User and Database
-
-For local installations, connect with `psql` and create the Rovon user and database (tables are created automatically when the backend starts):
+The fastest way to spin up a local database is Docker:
 
 ```bash
-# Ubuntu / Debian
-sudo -u postgres psql
-
-# macOS (Homebrew) / Windows
-psql postgres
+docker run -d --name rovon-postgres \
+  -e POSTGRES_USER=rovon \
+  -e POSTGRES_PASSWORD=your_password \
+  -e POSTGRES_DB=rovon \
+  -p 5432:5432 \
+  -v rovon_pgdata:/var/lib/postgresql/data \
+  postgres:16
 ```
 
-Run the following SQL commands in `psql` (replace `'your_password'` with a strong password):
-
-```sql
-CREATE USER rovon WITH PASSWORD 'your_password';
-CREATE DATABASE rovon OWNER rovon;
-\q
-```
-
-#### 1-3. Configure `.env` and `DATABASE_URL`
-
-The backend automatically loads `.env` from the repository root on startup (shell environment variables take precedence). Copy [`.env.example`](./.env.example) to `.env` (ignored by Git) and configure `DATABASE_URL`:
+Copy [`.env.example`](./.env.example) to `.env` and set `DATABASE_URL` (use the `postgresql+psycopg://` scheme for SQLAlchemy + `psycopg` v3):
 
 ```bash
 cp .env.example .env
 ```
 
-```text
-DATABASE_URL=postgresql+psycopg://<user>:<password>@<host>:<port>/<dbname>
+```dotenv
+DATABASE_URL=postgresql+psycopg://rovon:your_password@localhost:5432/rovon
 ```
 
-- **Always use the `postgresql+psycopg://` scheme**: SQLAlchemy uses `psycopg` (v3). Using `postgresql://` or `postgres://` will fail looking for `psycopg2`.
-- **URL-encode reserved characters in passwords** (`%`, `@`, `:`, `/`, `?`, `#`, `&`, `+`, etc.):
-  ```bash
-  python3 -c "from urllib.parse import quote_plus; print(quote_plus('p@ss#word'))"
-  ```
-- **Example `.env`**:
-  ```dotenv
-  DATABASE_URL=postgresql+psycopg://rovon:your_password@localhost:5432/rovon
-  ```
+If your password contains URL-reserved characters (`%`, `@`, `:`, `/`, `?`, `#`, `&`, `+`), URL-encode it first (`python3 -c "from urllib.parse import quote_plus; print(quote_plus('p@ss#word'))"`).
 
-### 2. Install Backend Dependencies
+<details>
+<summary>Using a local PostgreSQL installation (Ubuntu/Debian, macOS, Windows) instead of Docker</summary>
+
+1. Install and start PostgreSQL:
+
+   - **Ubuntu / Debian**:
+
+     ```bash
+     sudo apt update && sudo apt install -y postgresql postgresql-contrib
+     sudo systemctl enable --now postgresql
+     ```
+
+   - **macOS (Homebrew)**:
+
+     ```bash
+     brew install postgresql@16
+     brew services start postgresql@16
+     ```
+
+     *(If `psql` is not found, add `$(brew --prefix postgresql@16)/bin` to your `PATH`.)*
+
+   - **Windows**: Install via the [official PostgreSQL installer](https://www.postgresql.org/download/windows/) or `winget install PostgreSQL.PostgreSQL.16`.
+
+2. Create the `rovon` user and database (tables are created automatically on server startup):
+
+   ```bash
+   # Ubuntu / Debian: sudo -u postgres psql
+   # macOS / Windows: psql postgres
+   CREATE USER rovon WITH PASSWORD 'your_password';
+   CREATE DATABASE rovon OWNER rovon;
+   \q
+   ```
+
+</details>
+
+### 2. Install & Build
 
 ```bash
+# Backend dependencies
 uv sync --project backend
+
+# Frontend static SPA bundle (outputs to frontend/dist/)
+cd frontend && npm install && npm run build && cd ..
 ```
 
-### 3. Build the Frontend UI
+### 3. Run Rovon
 
 ```bash
-cd frontend
-npm install
-npm run build
-cd ..
-```
-
-This builds the static SPA bundle into `frontend/dist/`.
-
-### 4. Start the Rovon Server
-
-```bash
-# Start FastAPI (serves both /api/* and the built frontend UI on port 8000)
 uv run --project backend rovon
-
-# Equivalent explicit Uvicorn command:
-uv run --project backend uvicorn rovon_server.main:app --host 0.0.0.0 --port 8000
 ```
 
-FastAPI listens on `0.0.0.0:8000` by default and serves both the static UI (`frontend/dist/`) and all `/api/*` endpoints from a single origin and port. Other machines on the same network can open `http://<server-ip>:8000` directly without CORS or proxy overhead (only port `8000` needs to be exposed).
+Open **`http://localhost:8000`** in your browser (or `http://<server-ip>:8000` on your LAN). FastAPI serves both the built UI and `/api/*` from a single origin and port—no reverse proxy or CORS setup required.
 
-#### Frontend UI Development Mode (Hot Reload / HMR)
-
-When actively editing the frontend UI, keep the Backend running on `:8000` and start the Vite dev server on `:3000` (which proxies `/api/*` to `ROVON_BACKEND_URL`, default `http://127.0.0.1:8000`):
-
-```bash
-cd frontend
-npm run dev
-```
-
-### 5. Access URLs
+<details>
+<summary>Access URLs, Frontend HMR mode, & operational notes (Rescan, Default team, Git LFS)</summary>
 
 | Interface / API | Local Machine | LAN / Shared Server | Notes |
 | :--- | :--- | :--- | :--- |
-| **Rovon Web UI** | `http://localhost:8000` | `http://<server-ip>:8000` | Main 3-pane UI served directly by FastAPI (only port `8000` needed) |
-| **Backend API Docs (Swagger UI)** | `http://localhost:8000/docs` | `http://<server-ip>:8000/docs` | Full REST API reference (set `ROVON_ENABLE_DOCS=false` to disable) |
-| **Backend Health Check** | `http://localhost:8000/health` | `http://<server-ip>:8000/health` | Returns `{"status": "ok"}` |
-| **Frontend Dev Server (HMR only)** | `http://localhost:3000` | `http://<server-ip>:3000` | Optional hot-reload dev server via `npm run dev` |
+| **Rovon Web UI** | `http://localhost:8000` | `http://<server-ip>:8000` | Main 3-pane Studio served by FastAPI |
+| **API Docs (Swagger UI)** | `http://localhost:8000/docs` | `http://<server-ip>:8000/docs` | Disable with `ROVON_ENABLE_DOCS=false` |
+| **Health Check** | `http://localhost:8000/health` | `http://<server-ip>:8000/health` | Returns `{"status": "ok"}` |
+| **Frontend Dev (HMR)** | `http://localhost:3000` | `http://<server-ip>:3000` | Run `cd frontend && npm run dev` alongside `:8000` |
 
-- **Live Dataset Updates & Team-Scoped Storage**: Imported datasets are stored in isolated per-team UUID paths (`./data/datasets/<team_id>/<dataset_id>`), so Personal, shared, and Default teams can independently import datasets with the same name without conflicts or cross-team existence leaks. Adding, removing, or updating datasets under `./data/datasets/` **does not require a server restart**—click **Rescan** in the top-right header (or call `POST /api/scan?team_id=...`) to refresh immediately.
-- **Schema Auto-Migration & Default Team Governance**: Existing PostgreSQL databases automatically migrate on server startup—creating `teams` and `team_members`, creating the shared `Default` team, assigning existing `datasets` to `Default`, and provisioning a `Personal` workspace for existing users. Newly registered users start on their `Personal` team and do **not** auto-join `Default` unless `ROVON_DEFAULT_TEAM_AUTO_JOIN=true` (which grants `viewer` access only). Designate the `Default` team owner explicitly via `ROVON_INITIAL_OWNER_USERNAME` or `uv run --project backend python -m rovon_server.team_cli set-default-owner <username>`.
-- **Fetching Hugging Face Datasets (Git LFS)**: If you `git clone` a dataset from Hugging Face Hub, run `git lfs pull` inside the dataset directory (or use `hf download`) so `.parquet` and `.mp4` files are not left as Git LFS pointers.
+- **Live Dataset Updates**: Datasets are stored in isolated per-team paths (`./data/datasets/<team_id>/<dataset_id>`). Adding or updating datasets on disk does not require a server restart—click **Rescan** in the Studio header (or call `POST /api/scan?team_id=...`).
+- **Teams & Default Owner**: On startup, existing databases auto-migrate to `Team → Dataset` workspaces (`Personal` per user + shared `Default`). Set the `Default` team owner via `ROVON_INITIAL_OWNER_USERNAME` or `uv run --project backend python -m rovon_server.team_cli set-default-owner <username>`.
+- **Hugging Face Datasets (Git LFS)**: When cloning from Hugging Face Hub, run `git lfs pull` inside the dataset directory (or use `hf download`) so `.parquet` and `.mp4` files are not left as LFS pointers.
 
----
-
-## Environment Variables
-
-| Variable | Required / Default | Description |
-| :--- | :--- | :--- |
-| `DATABASE_URL` | **Required** | PostgreSQL connection URL (`postgresql+psycopg://<user>:<password>@<host>:<port>/<dbname>`) |
-| `ROVON_HOST` | `0.0.0.0` | Bind host used by `rovon` CLI |
-| `ROVON_PORT` | `8000` | Bind port used by `rovon` CLI |
-| `ROVON_FRONTEND_DIST_DIR` | `<repo>/frontend/dist` | Built frontend directory served by FastAPI (relative paths resolve from repository root) |
-| `ROVON_ENABLE_DOCS` | `true` | Enable Swagger UI (`/docs`), ReDoc (`/redoc`), and `/openapi.json` (set `false` to disable) |
-| `ROVON_DATASETS_DIR` | `<repo>/data/datasets` | Root directory for datasets (relative paths resolve from repository root) |
-| `ROVON_CACHE_DIR` | `<repo>/data/.rovon_cache` | Cache directory for lazy-generated camera sprite sheets and binary telemetry blocks |
-| `ROVON_BACKEND_URL` | `http://127.0.0.1:8000` | Backend URL targeted by the Vite dev server `/api` proxy (UI development HMR only) |
-| `ROVON_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Allowed CORS origins (used for Vite dev HMR or split-origin clients) |
-| `VITE_API_URL` | `""` (same-origin `/api/*`) | Set only when connecting a split-origin frontend build directly to a separate backend origin |
-| `ROVON_DEV_AUTH_MODE` | `false` | Enables local development-only one-click login (`POST /api/auth/dev-login`; returns `404` when disabled). Keep `false` in shared/production environments |
-| `ROVON_ALLOW_REGISTRATION` | `true` | Enables or disables self-service account creation on the login screen |
-| `ROVON_SESSION_TTL_HOURS` | `168` | Password session lifetime in hours (`1`–`720`) |
-| `ROVON_DEV_SESSION_TTL_HOURS` | `24` | Dev Mode session lifetime in hours (`1`–`168`) |
-| `ROVON_COOKIE_SECURE` | `auto` | Sets cookie `Secure` flag (`auto` uses `true` on HTTPS / `X-Forwarded-Proto: https`, `false` on plain HTTP) |
-| `ROVON_DEFAULT_TEAM_AUTO_JOIN` | `false` | When `true`, automatically adds new users to the shared `Default` team with the read-only `viewer` role |
-| `ROVON_INITIAL_OWNER_USERNAME` | `""` | Explicitly assigns the specified username (case-insensitive) as `owner` of the shared `Default` team when no owner is set |
+</details>
 
 ---
 
 ## Keyboard Shortcuts
 
-- `Space`: Play / Pause
-- `←` / `→`: Step backward / forward 1 frame
-- `↑` / `↓`: Switch to previous / next episode
-- `I` / `O`: Trim start (In) / end (Out) at current frame
-- `S`: Split episode at current frame
-- `Delete` / `Backspace`: Soft-delete selected episode
-- `Ctrl+Z` / `Cmd+Z`: Undo
-- `Ctrl+Y` / `Cmd+Shift+Z`: Redo
+| Shortcut | Action |
+| :--- | :--- |
+| `Space` | Play / Pause |
+| `←` / `→` | Step backward / forward 1 frame |
+| `↑` / `↓` | Switch to previous / next episode |
+| `I` / `O` | Set Trim In / Out at current frame |
+| `S` | Split episode at current frame |
+| `Delete` / `Backspace` | Soft-delete selected episode |
+| `Ctrl+Z` / `Cmd+Z` | Undo |
+| `Ctrl+Y` / `Cmd+Shift+Z` | Redo |
+| `Esc` | Exit Solo camera view |
 
 ---
 
-## Development & Testing
+## Configuration & Development
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for architecture guidelines and contribution details.
+<details>
+<summary>Environment Variables (click to expand)</summary>
+
+| Variable | Required / Default | Description |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | **Required** | PostgreSQL URL (`postgresql+psycopg://<user>:<password>@<host>:<port>/<dbname>`) |
+| `ROVON_HOST` | `0.0.0.0` | Bind host used by `rovon` CLI |
+| `ROVON_PORT` | `8000` | Bind port used by `rovon` CLI |
+| `ROVON_FRONTEND_DIST_DIR` | `<repo>/frontend/dist` | Built frontend directory served by FastAPI |
+| `ROVON_ENABLE_DOCS` | `true` | Expose Swagger UI (`/docs`), ReDoc (`/redoc`), and `/openapi.json` |
+| `ROVON_DATASETS_DIR` | `<repo>/data/datasets` | Root directory for datasets |
+| `ROVON_CACHE_DIR` | `<repo>/data/.rovon_cache` | Cache directory for lazy-generated sprite sheets and `TLB1` telemetry blocks |
+| `ROVON_BACKEND_URL` | `http://127.0.0.1:8000` | Backend target for Vite dev server `/api` proxy (HMR only) |
+| `ROVON_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Allowed CORS origins (HMR or split-origin clients) |
+| `VITE_API_URL` | `""` (same-origin `/api/*`) | Only needed for split-origin frontend builds |
+| `ROVON_DEV_AUTH_MODE` | `false` | Enables local dev-only one-click login (`POST /api/auth/dev-login`). Keep `false` in shared/production environments |
+| `ROVON_ALLOW_REGISTRATION` | `true` | Allow self-service account registration on the login page |
+| `ROVON_SESSION_TTL_HOURS` | `168` | Password session lifetime in hours (`1`–`720`) |
+| `ROVON_DEV_SESSION_TTL_HOURS` | `24` | Dev Mode session lifetime in hours (`1`–`168`) |
+| `ROVON_COOKIE_SECURE` | `auto` | Session cookie `Secure` flag (`auto` checks HTTPS / `X-Forwarded-Proto`) |
+| `ROVON_DEFAULT_TEAM_AUTO_JOIN` | `false` | Auto-add new users to the shared `Default` team as `viewer` |
+| `ROVON_INITIAL_OWNER_USERNAME` | `""` | Assigns `owner` of the `Default` team on startup when no owner is set |
+
+</details>
+
+<details>
+<summary>Repository Layout & Verification Commands (click to expand)</summary>
+
+```text
+Rovon/
+├── backend/                  # FastAPI backend, PostgreSQL ORM, LeRobot v3.0+ I/O
+├── frontend/                 # Vite + React 19 + React Router SPA (builds to frontend/dist/)
+├── docs/                     # Architecture, schema, API/RBAC, and design docs (EN & docs/ja/)
+├── scripts/                  # Full-stack verification scripts
+├── data/datasets/            # Local datasets directory (git-ignored)
+├── .env.example              # Environment variable template
+├── CONTRIBUTING.md           # Contribution & architecture guide
+└── LICENSE                   # Apache License 2.0
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for contribution guidelines. Run the full verification suite with:
 
 ```bash
 cd backend && uv run ruff check src tests && uv run python -m unittest discover -s tests
@@ -239,6 +224,24 @@ cd frontend && npm run lint && npx tsc --noEmit && npm run test && npm run build
 cd frontend && npm run test:e2e
 bash scripts/run_fullstack_e2e.sh
 ```
+
+</details>
+
+---
+
+## Documentation
+
+Deep-dive architecture, schema, and collaboration specs live in [`docs/`](./docs/README.md):
+
+| Document | Scope |
+| :--- | :--- |
+| [architecture.md](./docs/architecture.md) | Single-origin topology, 2-layer model, 4 core data flows, and module index |
+| [design/multi-user-collaboration.md](./docs/design/multi-user-collaboration.md) | Soft presence, SSE hub, Clean/Dirty state machine, 3-way auto-merge & `409` rules |
+| [design/ui-design-system.md](./docs/design/ui-design-system.md) | 3-pane Studio layout, visual language, and conflict dialog rules |
+| [database-schema.md](./docs/database-schema.md) | PostgreSQL tables, per-scope versioning, and idempotent migrations |
+| [api-and-rbac.md](./docs/api-and-rbac.md) | Cookie/CSRF auth, `Team → Dataset` RBAC, and REST endpoint map |
+| [setup-and-env.md](./docs/setup-and-env.md) | Detailed setup, CLI commands, and environment variable reference |
+| [testing-and-verification.md](./docs/testing-and-verification.md) | 4-layer testing pyramid and CI checks |
 
 ---
 
