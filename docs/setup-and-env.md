@@ -1,5 +1,7 @@
 # Setup, Run Modes & Environment Variables
 
+English | [日本語](./ja/setup-and-env.md)
+
 **Status**: Implemented
 
 ---
@@ -100,4 +102,3 @@ All environment variables referenced in `.env.example`, Backend, and Frontend:
 | `ROVON_COOKIE_SECURE` | `auto` | `auth.py` | Cookie `Secure` flag (`auto` uses `true` on HTTPS / `X-Forwarded-Proto: https`) |
 | `ROVON_DEFAULT_TEAM_AUTO_JOIN` | `false` | `teams.py`, `database.py` | When `true`, new users automatically join the shared `Default` team as `viewer` |
 | `ROVON_INITIAL_OWNER_USERNAME` | `""` | `teams.py`, `database.py` | Designates the specified username (case-insensitive) as `Default` team `owner` when none is set |
-| `ROVON_DEFAULT_EPISODE_AUTO_LOCK` | `false` | `presence.py` | Default `episode_auto_lock` value for newly created shared teams and initial `Default` team creation |

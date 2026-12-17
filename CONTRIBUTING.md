@@ -28,14 +28,14 @@ Thank you for your interest in contributing to **Rovon**! Issues and Pull Reques
 
 Keep both English (`docs/`) and Japanese (`docs/ja/`) documentation synchronized on every relevant change.
 
-- [docs/README.md](./docs/README.md) ([日本語](./docs/ja/README.md)) — Documentation index & implementation status
-- [docs/architecture.md](./docs/architecture.md) ([日本語](./docs/ja/architecture.md)) — System architecture, single-origin serving, layer structure, and CI
+- [docs/README.md](./docs/README.md) ([日本語](./docs/ja/README.md)) — Documentation index & reading guide
+- [docs/architecture.md](./docs/architecture.md) ([日本語](./docs/ja/architecture.md)) — System architecture, 4 core data flows, and module navigation index
+- [docs/design/multi-user-collaboration.md](./docs/design/multi-user-collaboration.md) ([日本語](./docs/ja/design/multi-user-collaboration.md)) — Route A: Soft presence, in-memory SSE hub, optimistic locking, and 3-way auto-merge
+- [docs/design/ui-design-system.md](./docs/design/ui-design-system.md) ([日本語](./docs/ja/design/ui-design-system.md)) — Precision engineering UI design system, 3-pane Studio, and global notification bar
+- [docs/testing-and-verification.md](./docs/testing-and-verification.md) ([日本語](./docs/ja/testing-and-verification.md)) — 4-layer testing pyramid, verification commands, and CI workflows
+- [docs/database-schema.md](./docs/database-schema.md) ([日本語](./docs/ja/database-schema.md)) — PostgreSQL tables, per-scope versions, and idempotent migration rules
+- [docs/api-and-rbac.md](./docs/api-and-rbac.md) ([日本語](./docs/ja/api-and-rbac.md)) — Authentication, team RBAC, optimistic lock contract, and REST/SSE endpoints
 - [docs/setup-and-env.md](./docs/setup-and-env.md) ([日本語](./docs/ja/setup-and-env.md)) — Setup, run modes, CLI, and environment variable reference
-- [docs/database-schema.md](./docs/database-schema.md) ([日本語](./docs/ja/database-schema.md)) — PostgreSQL tables, indexes, and idempotent migration rules
-- [docs/api-and-rbac.md](./docs/api-and-rbac.md) ([日本語](./docs/ja/api-and-rbac.md)) — Authentication, team RBAC, and REST API endpoints
-- [docs/design/dataset-ingestion-and-storage.md](./docs/design/dataset-ingestion-and-storage.md) ([日本語](./docs/ja/design/dataset-ingestion-and-storage.md)) — Dataset scanning, import, cache (`sprites` / `TLB1`), and ZIP export
-- [docs/design/studio-editor.md](./docs/design/studio-editor.md) ([日本語](./docs/ja/design/studio-editor.md)) — 3-pane Curation Studio UI, 60fps playback, and actor-scoped O(1) Undo/Redo
-- [docs/design/multi-user-collaboration.md](./docs/design/multi-user-collaboration.md) ([日本語](./docs/ja/design/multi-user-collaboration.md)) — Real-time presence, optional auto-lock, SSE, and 409 conflict resolution
 
 ---
 
