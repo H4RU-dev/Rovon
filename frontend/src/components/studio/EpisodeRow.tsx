@@ -6,16 +6,22 @@ import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/lib/i18n";
 import type { EpisodeSummary, PresenceParticipant } from "@/types/rovon";
 
+export interface EpisodeSelectModifiers {
+  shiftKey?: boolean;
+  ctrlKey?: boolean;
+}
+
 export interface EpisodeRowProps {
   episode: EpisodeSummary;
   primaryCameraKey?: string | null;
   cacheVersion?: number;
   isSelected: boolean;
+  isFocused?: boolean;
   isCheckedForMerge: boolean;
   isMutating: boolean;
   canEdit: boolean;
   collaborators?: PresenceParticipant[];
-  onSelectEpisode: (episodeId: string) => void;
+  onSelectEpisode: (episodeId: string, modifiers?: EpisodeSelectModifiers) => void;
   onDeleteEpisode: (episodeId: string) => void;
   onToggleMergeId: (episodeId: string) => void;
 }
@@ -29,6 +35,7 @@ function EpisodeRowInner({
   primaryCameraKey = null,
   cacheVersion = 0,
   isSelected,
+  isFocused = false,
   isCheckedForMerge,
   isMutating,
   canEdit,
@@ -53,15 +60,20 @@ function EpisodeRowInner({
 
   const rowStyle = isSelected
     ? "border-l-[#0a4c95] bg-[#0a4c95]/8 text-neutral-950 dark:border-l-blue-500 dark:bg-blue-950/50 dark:text-neutral-50"
-    : episode.is_deleted
-      ? "border-l-transparent bg-neutral-50 text-neutral-400 opacity-65 hover:bg-neutral-100 dark:bg-neutral-900/60 dark:text-neutral-500 dark:hover:bg-neutral-800/60"
-      : "border-l-transparent bg-white text-neutral-950 hover:bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800/70";
+    : isCheckedForMerge
+      ? "border-l-transparent bg-[#0a4c95]/5 text-neutral-950 hover:bg-[#0a4c95]/8 dark:bg-blue-950/25 dark:text-neutral-50 dark:hover:bg-blue-950/40"
+      : episode.is_deleted
+        ? "border-l-transparent bg-neutral-50 text-neutral-400 opacity-65 hover:bg-neutral-100 dark:bg-neutral-900/60 dark:text-neutral-500 dark:hover:bg-neutral-800/60"
+        : "border-l-transparent bg-white text-neutral-950 hover:bg-neutral-50 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800/70";
+  const focusRingStyle = isFocused
+    ? "ring-1 ring-inset ring-[#0a4c95]/55 dark:ring-blue-400/60"
+    : "";
 
   return (
     <div
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
-      className={`group relative flex h-[56px] select-none items-stretch border-b border-l-2 border-b-neutral-100 transition-colors duration-100 dark:border-b-neutral-800/80 ${rowStyle}`}
+      className={`group relative flex h-[56px] select-none items-stretch border-b border-l-2 border-b-neutral-100 transition-colors duration-100 dark:border-b-neutral-800/80 ${rowStyle} ${focusRingStyle}`}
     >
       <div className="flex shrink-0 items-center pl-2">
         <EpisodeThumbnailPreview
@@ -83,7 +95,10 @@ function EpisodeRowInner({
         type="button"
         onClick={(event) => {
           event.stopPropagation();
-          onSelectEpisode(episode.id);
+          onSelectEpisode(episode.id, {
+            shiftKey: event.shiftKey,
+            ctrlKey: event.ctrlKey || event.metaKey,
+          });
         }}
         className="flex h-full min-w-0 flex-1 cursor-pointer select-none flex-col justify-center py-2 pl-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0a4c95] dark:focus-visible:ring-blue-500"
       >

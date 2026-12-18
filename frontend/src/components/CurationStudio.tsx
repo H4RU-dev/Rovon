@@ -8,6 +8,18 @@ import { ImportDatasetModal } from "@/components/ImportDatasetModal";
 import { InspectorPane } from "@/components/InspectorPane";
 import { StudioNotFoundView } from "@/components/studio/StudioNotFoundView";
 import { StudioNotificationBanner } from "@/components/studio/StudioNotificationBanner";
+import type { EpisodeSelectModifiers } from "@/components/studio/EpisodeRow";
+import {
+  type EpisodeSelectionState,
+  type EpisodeSelectionUpdate,
+  moveEpisodeFocusOnly,
+  resolveAdjacentEpisodeId,
+  selectEpisodeRange,
+  selectSingleEpisode,
+  toggleCheckboxEpisode,
+  toggleCtrlClickEpisode,
+  toggleFocusedEpisodeSelection,
+} from "@/components/studio/episodeSelectionModel";
 import { useConflictResolution } from "@/components/studio/useConflictResolution";
 import { useEpisodeSelection } from "@/components/studio/useEpisodeSelection";
 import { useStudioBootstrap } from "@/components/studio/useStudioBootstrap";
@@ -86,6 +98,7 @@ export function CurationStudio({
   const [isLoadingMoreEpisodes, setIsLoadingMoreEpisodes] = useState<boolean>(false);
 
   const [selectedEpisodeId, setSelectedEpisodeId] = useState<string>("");
+  const [focusedEpisodeId, setFocusedEpisodeId] = useState<string>("");
   const [episodeDetail, setEpisodeDetail] = useState<EpisodeDetail | null>(null);
   const [committedMediaDetail, setCommittedMediaDetail] = useState<EpisodeDetail | null>(null);
   const [historyState, setHistoryState] = useState<EditHistoryState | null>(null);
@@ -162,6 +175,22 @@ export function CurationStudio({
   committedMediaDetailRef.current = committedMediaDetail;
   const selectedEpisodeIdRef = useRef<string>("");
   selectedEpisodeIdRef.current = selectedEpisodeId;
+  const focusedEpisodeIdRef = useRef<string>("");
+  focusedEpisodeIdRef.current = focusedEpisodeId;
+  const selectionAnchorIdRef = useRef<string>("");
+  const lastSyncedSelectedIdRef = useRef<string>("");
+  const selectedMergeIdsRef = useRef<string[]>([]);
+  selectedMergeIdsRef.current = selectedMergeIds;
+
+  useEffect(() => {
+    if (lastSyncedSelectedIdRef.current === selectedEpisodeId) {
+      return;
+    }
+    lastSyncedSelectedIdRef.current = selectedEpisodeId;
+    setFocusedEpisodeId(selectedEpisodeId);
+    focusedEpisodeIdRef.current = selectedEpisodeId;
+    selectionAnchorIdRef.current = selectedEpisodeId;
+  }, [selectedEpisodeId]);
   const scanRevisionRef = useRef<number>(0);
   scanRevisionRef.current = scanRevision;
   const allEpisodesRef = useRef<EpisodeSummary[]>([]);
@@ -567,13 +596,42 @@ export function CurationStudio({
     }
   }, [selectedDatasetId]);
 
-  const handleToggleMergeId = useCallback((episodeId: string) => {
-    setSelectedMergeIds((prev) =>
-      prev.includes(episodeId) ? prev.filter((id) => id !== episodeId) : [...prev, episodeId],
-    );
+  const getSelectionSnapshot = useCallback((): EpisodeSelectionState => {
+    const activeId = selectedEpisodeIdRef.current;
+    return {
+      activeEpisodeId: activeId,
+      focusedEpisodeId: focusedEpisodeIdRef.current || activeId,
+      anchorEpisodeId: selectionAnchorIdRef.current || activeId,
+      checkedEpisodeIds: selectedMergeIdsRef.current,
+    };
   }, []);
 
-  const handleClearMergeSelection = useCallback(() => setSelectedMergeIds([]), []);
+  const applySelectionUpdate = useCallback(
+    (update: EpisodeSelectionUpdate, options?: { debounceMedia?: boolean }) => {
+      setFocusedEpisodeId(update.focusedEpisodeId);
+      focusedEpisodeIdRef.current = update.focusedEpisodeId;
+      selectionAnchorIdRef.current = update.anchorEpisodeId;
+      setSelectedMergeIds(update.checkedEpisodeIds);
+      selectedMergeIdsRef.current = update.checkedEpisodeIds;
+      if (update.activeEpisodeId && update.activeEpisodeId !== selectedEpisodeIdRef.current) {
+        lastSyncedSelectedIdRef.current = update.activeEpisodeId;
+        selectEpisodeImmediate(update.activeEpisodeId, options);
+      }
+    },
+    [selectEpisodeImmediate],
+  );
+
+  const handleToggleMergeId = useCallback(
+    (episodeId: string) => {
+      applySelectionUpdate(toggleCheckboxEpisode(getSelectionSnapshot(), episodeId));
+    },
+    [applySelectionUpdate, getSelectionSnapshot],
+  );
+
+  const handleClearMergeSelection = useCallback(() => {
+    setSelectedMergeIds([]);
+    selectedMergeIdsRef.current = [];
+  }, []);
   const handleOpenImport = useCallback(() => {
     playbackStore.pause();
     setIsImportModalOpen(true);
@@ -590,17 +648,80 @@ export function CurationStudio({
     () => setMobileDrawer((prev) => (prev === "inspector" ? "none" : "inspector")),
     [],
   );
-  const handleSelectEpisodeDesktop = useCallback(
-    (episodeId: string) => selectEpisodeImmediate(episodeId),
-    [selectEpisodeImmediate],
-  );
-  const handleSelectEpisodeMobile = useCallback(
-    (episodeId: string) => {
-      selectEpisodeImmediate(episodeId);
-      setMobileDrawer("none");
+  const handleSelectEpisodeWithModifiers = useCallback(
+    (
+      episodeId: string,
+      modifiers?: EpisodeSelectModifiers,
+      options?: { debounceMedia?: boolean },
+    ) => {
+      const snapshot = getSelectionSnapshot();
+      if (canEditRef.current && modifiers?.shiftKey) {
+        applySelectionUpdate(
+          selectEpisodeRange(visibleEpisodesRef.current, snapshot, episodeId),
+          options,
+        );
+        return;
+      }
+      if (canEditRef.current && modifiers?.ctrlKey) {
+        applySelectionUpdate(
+          toggleCtrlClickEpisode(visibleEpisodesRef.current, snapshot, episodeId),
+          options,
+        );
+        return;
+      }
+      applySelectionUpdate(selectSingleEpisode(episodeId), options);
     },
-    [selectEpisodeImmediate],
+    [applySelectionUpdate, getSelectionSnapshot],
   );
+
+  const handleSelectEpisodeDesktop = useCallback(
+    (episodeId: string, modifiers?: EpisodeSelectModifiers) => {
+      handleSelectEpisodeWithModifiers(episodeId, modifiers);
+    },
+    [handleSelectEpisodeWithModifiers],
+  );
+
+  const handleSelectEpisodeMobile = useCallback(
+    (episodeId: string, modifiers?: EpisodeSelectModifiers) => {
+      handleSelectEpisodeWithModifiers(episodeId, modifiers);
+      if (!modifiers?.shiftKey && !modifiers?.ctrlKey) {
+        setMobileDrawer("none");
+      }
+    },
+    [handleSelectEpisodeWithModifiers],
+  );
+
+  const handleNavigateEpisodeDelta = useCallback(
+    (
+      delta: number,
+      mode: "single" | "range" | "focus",
+      options?: { debounceMedia?: boolean },
+    ) => {
+      const episodes = visibleEpisodesRef.current;
+      const snapshot = getSelectionSnapshot();
+      if (mode === "focus") {
+        applySelectionUpdate(moveEpisodeFocusOnly(episodes, snapshot, delta), options);
+        return;
+      }
+      const currentId = snapshot.focusedEpisodeId || snapshot.activeEpisodeId;
+      const nextId = resolveAdjacentEpisodeId(episodes, currentId, delta);
+      if (!nextId) {
+        return;
+      }
+      if (mode === "range") {
+        applySelectionUpdate(selectEpisodeRange(episodes, snapshot, nextId), options);
+      } else {
+        applySelectionUpdate(selectSingleEpisode(nextId), options);
+      }
+    },
+    [applySelectionUpdate, getSelectionSnapshot],
+  );
+
+  const handleToggleFocusedSelection = useCallback(() => {
+    applySelectionUpdate(
+      toggleFocusedEpisodeSelection(visibleEpisodesRef.current, getSelectionSnapshot()),
+    );
+  }, [applySelectionUpdate, getSelectionSnapshot]);
   const handleOpenImportMobile = useCallback(() => {
     playbackStore.pause();
     setMobileDrawer("none");
@@ -609,11 +730,12 @@ export function CurationStudio({
 
   useStudioShortcuts({
     visibleEpisodesRef,
-    selectedEpisodeIdRef,
     modalOpen: isImportModalOpen || Boolean(conflictDialogState),
     canEdit: canEditCurrentEpisode,
     frameSkipStep: settings.frameSkipStep,
-    onSelectEpisode: selectEpisodeImmediate,
+    onNavigateEpisodeDelta: handleNavigateEpisodeDelta,
+    onToggleFocusedSelection: handleToggleFocusedSelection,
+    onClearMultiSelection: handleClearMergeSelection,
     onTogglePlay: playbackStore.togglePlay,
     onStepFrame: playbackStore.stepFrame,
     onTrimIn: mutations.handleTrimStartAtLiveFrame,
@@ -638,6 +760,7 @@ export function CurationStudio({
     datasetCameras,
     cacheVersion: scanRevision,
     selectedEpisodeId,
+    focusedEpisodeId,
     selectedDatasetId,
     selectedMergeIds,
     searchQuery,
