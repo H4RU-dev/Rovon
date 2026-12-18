@@ -3,9 +3,10 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { EpisodeRow } from "@/components/studio/EpisodeRow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { resolvePrimaryPreviewCameraKey } from "@/lib/episodeHoverPreview";
 import { formatMessage, useLocale } from "@/lib/i18n";
 import { computeScrollTargetForIndex, computeVirtualWindow } from "@/lib/virtualList";
-import type { EpisodeSummary, PresenceParticipant } from "@/types/rovon";
+import type { CameraInfo, EpisodeSummary, PresenceParticipant } from "@/types/rovon";
 
 const EPISODE_ROW_HEIGHT_PX = 56;
 const VIRTUAL_OVERSCAN_ROWS = 8;
@@ -16,6 +17,8 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 
 interface EpisodeSidebarProps {
   episodes: EpisodeSummary[];
+  datasetCameras?: CameraInfo[];
+  cacheVersion?: number;
   selectedEpisodeId: string;
   selectedDatasetId: string;
   selectedMergeIds: string[];
@@ -57,6 +60,8 @@ function formatEpisodeStatsLabel(total: number, deleted: number): string {
 
 function EpisodeSidebarInner({
   episodes,
+  datasetCameras = [],
+  cacheVersion = 0,
   selectedEpisodeId,
   selectedDatasetId,
   selectedMergeIds,
@@ -96,6 +101,10 @@ function EpisodeSidebarInner({
   const [viewportHeight, setViewportHeight] = useState<number>(DEFAULT_VIEWPORT_HEIGHT_PX);
 
   const selectedMergeSet = useMemo(() => new Set(selectedMergeIds), [selectedMergeIds]);
+  const primaryCameraKey = useMemo(
+    () => resolvePrimaryPreviewCameraKey(datasetCameras),
+    [datasetCameras],
+  );
   const visibleEpisodes = useMemo(
     () => (showDeleted ? episodes : episodes.filter((ep) => !ep.is_deleted)),
     [episodes, showDeleted],
@@ -329,6 +338,8 @@ function EpisodeSidebarInner({
                   >
                     <EpisodeRow
                       episode={ep}
+                      primaryCameraKey={primaryCameraKey}
+                      cacheVersion={cacheVersion}
                       isSelected={ep.id === selectedEpisodeId}
                       isCheckedForMerge={selectedMergeSet.has(ep.id)}
                       isMutating={isMutating}

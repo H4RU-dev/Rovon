@@ -1,13 +1,15 @@
-import { memo } from "react";
+import { memo, useState } from "react";
 import { UserAvatar } from "@/components/UserAvatar";
-import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { EpisodeDeleteButton } from "@/components/studio/EpisodeDeleteButton";
+import { EpisodeThumbnailPreview } from "@/components/studio/EpisodeThumbnailPreview";
+import { Badge } from "@/components/ui/badge";
 import { useLocale } from "@/lib/i18n";
 import type { EpisodeSummary, PresenceParticipant } from "@/types/rovon";
 
 export interface EpisodeRowProps {
   episode: EpisodeSummary;
+  primaryCameraKey?: string | null;
+  cacheVersion?: number;
   isSelected: boolean;
   isCheckedForMerge: boolean;
   isMutating: boolean;
@@ -24,6 +26,8 @@ function formatEpisodeNumber(index: number): string {
 
 function EpisodeRowInner({
   episode,
+  primaryCameraKey = null,
+  cacheVersion = 0,
   isSelected,
   isCheckedForMerge,
   isMutating,
@@ -34,6 +38,7 @@ function EpisodeRowInner({
   onToggleMergeId,
 }: EpisodeRowProps) {
   const { messages } = useLocale();
+  const [isHovered, setIsHovered] = useState(false);
   const c = messages.studio.collaboration;
   const visibleCollabs = collaborators ? collaborators.slice(0, 2) : [];
   const extraCollabs = collaborators ? Math.max(0, collaborators.length - visibleCollabs.length) : 0;
@@ -54,27 +59,25 @@ function EpisodeRowInner({
 
   return (
     <div
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       className={`group relative flex h-[56px] select-none items-stretch border-b border-l-2 border-b-neutral-100 transition-colors duration-100 dark:border-b-neutral-800/80 ${rowStyle}`}
     >
-      {canEdit && (
-        <div
-          onClick={(event) => event.stopPropagation()}
-          className="flex shrink-0 items-center pl-1.5"
-        >
-          <label
-            title="Select for merge"
-            className="flex cursor-pointer select-none items-center justify-center rounded p-1.5 hover:bg-neutral-200/50 dark:hover:bg-neutral-700/50"
-          >
-            <Checkbox
-              checked={isCheckedForMerge}
-              disabled={isMutating}
-              aria-label={`Select episode ${episode.episode_index} for merge`}
-              onCheckedChange={() => onToggleMergeId(episode.id)}
-              className="border-neutral-400/80 group-hover:border-neutral-500 dark:border-neutral-500 dark:group-hover:border-neutral-400"
-            />
-          </label>
-        </div>
-      )}
+      <div className="flex shrink-0 items-center pl-2">
+        <EpisodeThumbnailPreview
+          episodeId={episode.id}
+          episodeIndex={episode.episode_index}
+          episodeVersion={episode.version}
+          primaryCameraKey={primaryCameraKey}
+          cacheVersion={cacheVersion}
+          isHovered={isHovered}
+          isDeleted={episode.is_deleted}
+          canEdit={canEdit}
+          isCheckedForMerge={isCheckedForMerge}
+          isMutating={isMutating}
+          onToggleMergeId={onToggleMergeId}
+        />
+      </div>
 
       <button
         type="button"
@@ -82,9 +85,7 @@ function EpisodeRowInner({
           event.stopPropagation();
           onSelectEpisode(episode.id);
         }}
-        className={`flex h-full min-w-0 flex-1 cursor-pointer select-none flex-col justify-center py-2 ${
-          canEdit ? "pl-1" : "pl-3"
-        } text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0a4c95] dark:focus-visible:ring-blue-500`}
+        className="flex h-full min-w-0 flex-1 cursor-pointer select-none flex-col justify-center py-2 pl-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0a4c95] dark:focus-visible:ring-blue-500"
       >
         <span className="flex items-center justify-between gap-1.5">
           <span className="flex min-w-0 flex-nowrap items-center gap-1 overflow-hidden">

@@ -635,6 +635,8 @@ export function CurationStudio({
 
   const sharedSidebarProps = {
     episodes: allEpisodes,
+    datasetCameras,
+    cacheVersion: scanRevision,
     selectedEpisodeId,
     selectedDatasetId,
     selectedMergeIds,
