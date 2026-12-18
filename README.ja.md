@@ -42,6 +42,9 @@ Rovon/
 ├── CONTRIBUTING.md           # 開発・コントリビュートガイド
 ├── LICENSE                   # Apache License 2.0
 ├── .env.example              # 環境変数テンプレート
+├── compose.yaml              # Docker Compose 一発起動設定（PostgreSQL + Rovon）
+├── Dockerfile                # マルチステージビルド（Frontend SPA + FastAPI Backend）
+├── .dockerignore             # Docker ビルドコンテキスト除外設定
 ├── docs/                     # 設計・アーキテクチャ・API ドキュメント（英語 & docs/ja/ 日本語版）および画像
 ├── backend/                  # FastAPI バックエンド（API + 静的 SPA 配信）・PostgreSQL ORM・LeRobot I/O
 ├── frontend/                 # Vite + React 19 + React Router SPA フロントエンド UI（frontend/dist/ へ出力）
@@ -51,15 +54,44 @@ Rovon/
 
 ---
 
-## 動作要件
+## クイックスタート（Docker）
+
+PostgreSQL の手動構築なしで、1 コマンドでデータベース（PostgreSQL 16）・バックエンド・ビルド済みフロントエンドを起動できます（**所要時間の目安: 初回ビルド込みで約 3〜5 分**、2 回目以降は数秒）。
+
+> **前提**: [Docker](https://docs.docker.com/get-docker/)（Docker Compose v2 対応）がインストールされていること。
+
+```bash
+git clone https://github.com/Rovon-AI/rovon.git
+cd rovon
+docker compose up -d
+```
+
+1. ブラウザで **`http://localhost:8000`** を開くと、ログイン / アカウント登録画面が表示されます（初回起動時に DB テーブル作成とマイグレーションが自動実行されます）。
+2. 停止するときは `docker compose down` を実行します（DB データは名前付きボリューム `rovon_pgdata` に保持されるため消えません）。
+3. DB データも含めて完全に初期化したい場合のみ `docker compose down -v` を実行してください。
+
+> **⚠️ 本番環境・共有環境での注意**:
+> `compose.yaml` の開発用デフォルトパスワード（`POSTGRES_PASSWORD=rovon_dev_password`）はローカル試用専用です。**本番では必ず変更**してください（`.env.example` を `.env` にコピーし、`POSTGRES_PASSWORD` に強力なパスワードを設定してから `docker compose up -d` を実行してください）。
+
+> **ポート競合が発生した場合**:
+> `Bind for 0.0.0.0:8000 failed: port is already allocated` などのエラーが出た場合は、`.env` または環境変数で `ROVON_PORT` を別のポートに変更して再実行してください：
+> ```bash
+> ROVON_PORT=8080 docker compose up -d
+> # または .env に ROVON_PORT=8080 を追記して docker compose up -d
+> ```
+> 変更後は `http://localhost:8080` でアクセスできます。
+
+---
+
+## 手動セットアップ（ローカル環境）
+
+Docker を使わずにローカル環境へ直接構築する手順です。
+
+### 動作要件
 
 - **PostgreSQL**（起動済みのサーバーと作成済みのデータベース・接続ユーザー）
 - **uv**（Python パッケージ & 環境マネージャ、Python 3.11–3.13 / Backend は `.python-version` で `3.12` を指定）
 - **Node.js** 22 以上（22.12 以降推奨） & **npm**
-
----
-
-## クイックスタート
 
 特記がない限り、コマンドは `Rovon/` ディレクトリ直下で実行してください（パスはスクリプト自身の位置を基準に実行時解決されるため、別ディレクトリから実行しても動作します）。
 

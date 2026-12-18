@@ -42,6 +42,9 @@ Rovon/
 ├── CONTRIBUTING.md           # Contribution & architecture guide
 ├── LICENSE                   # Apache License 2.0
 ├── .env.example              # Environment variable template
+├── compose.yaml              # Docker Compose one-command startup (PostgreSQL + Rovon)
+├── Dockerfile                # Multi-stage build (Frontend SPA + FastAPI Backend)
+├── .dockerignore             # Docker build context exclusions
 ├── docs/                     # Architecture, schema, API, and design docs (EN & JA under docs/ja/) + images
 ├── backend/                  # FastAPI backend (API + static SPA serving), PostgreSQL ORM, and LeRobot I/O
 ├── frontend/                 # Vite + React 19 + React Router SPA frontend UI (builds to frontend/dist/)
@@ -51,15 +54,44 @@ Rovon/
 
 ---
 
-## Prerequisites
+## Quick Start (Docker)
+
+Launch PostgreSQL 16, the FastAPI backend, and the built React frontend with a single command—no manual PostgreSQL setup required (**estimated time: ~3–5 minutes on first build**, a few seconds on subsequent starts).
+
+> **Prerequisite**: [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2 installed.
+
+```bash
+git clone https://github.com/Rovon-AI/rovon.git
+cd rovon
+docker compose up -d
+```
+
+1. Open **`http://localhost:8000`** in your browser to reach the login / registration screen (DB tables and migrations are applied automatically and idempotently on startup).
+2. Stop containers with `docker compose down` (database data is persisted in the `rovon_pgdata` named volume).
+3. To wipe the database volume as well and start fresh, run `docker compose down -v`.
+
+> **⚠️ Production / Shared Environments**:
+> The default password in `compose.yaml` (`POSTGRES_PASSWORD=rovon_dev_password`) is for local evaluation only. **Always change it in production** (copy `.env.example` to `.env` and set a strong `POSTGRES_PASSWORD` before running `docker compose up -d`).
+
+> **Port Conflicts**:
+> If you see an error such as `Bind for 0.0.0.0:8000 failed: port is already allocated`, override `ROVON_PORT` via environment variable or `.env`:
+> ```bash
+> ROVON_PORT=8080 docker compose up -d
+> # Or add ROVON_PORT=8080 to .env and run docker compose up -d
+> ```
+> Then open `http://localhost:8080` in your browser.
+
+---
+
+## Manual Setup (Local Environment)
+
+Follow these steps if you prefer to run Rovon directly on your host without Docker.
+
+### Prerequisites
 
 - **PostgreSQL** (running server with a created database and user)
 - **uv** (Python package & environment manager, Python 3.11–3.13; Backend pins `3.12` via `.python-version`)
 - **Node.js** 22+ (`22.12+` recommended) & **npm**
-
----
-
-## Quick Start
 
 Unless noted otherwise, run commands from the `Rovon/` repository root (paths are resolved relative to script locations and also work when invoked from other directories).
 
