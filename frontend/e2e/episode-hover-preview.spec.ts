@@ -25,6 +25,6 @@ test("mounts 4x hover preview video only while hovering an episode row", async (
   expect(playbackRate).toBe(4);
 
   // Move pointer away from the episode row and verify the preview video unmounts.
-  await page.getByPlaceholder("Search episodes or tasks...").hover();
+  await page.getByPlaceholder("Search episodes...").hover();
   await expect(sidebar.locator("video")).toHaveCount(0);
 });
