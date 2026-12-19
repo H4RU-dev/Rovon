@@ -10,51 +10,29 @@ English | [日本語](./README.ja.md)
 ![LeRobot v3.0+](https://img.shields.io/badge/LeRobot-v3.0%2B-orange)
 ![Python 3.11–3.13](https://img.shields.io/badge/Python-3.11%E2%80%933.13-blue)
 ![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-green)
+![Status: Beta](https://img.shields.io/badge/Status-Beta-yellow)
 [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bNm4q7dyn)
 [![X](https://img.shields.io/badge/X-@Rovon__ai-000000?logo=x&logoColor=white)](https://x.com/Rovon_ai)
 
-**Rovon** (`Rovon-AI/rovon`) is a web platform for inspecting, curating, and collaborating on **LeRobot v3.0+** robotics datasets. It reads and writes standard Parquet, MP4, and JSON files directly—without depending on `lerobot` or `torch`—and serves both the API and UI from a single-origin FastAPI process.
+> **Curate LeRobot datasets as a team** — split episodes across people, see who's working on what, and never silently overwrite each other. *(beta)*
 
-<!--
-  Demo Media Placeholder:
-  GitHub READMEs may not expand relative-path MP4 files into an inline video player.
-  When publishing, upload the MP4 to a GitHub Issue/PR comment and replace `src` with the generated URL.
-  <p align="center">
-    <video src="./docs/images/rovon-demo.mp4" controls width="840"></video>
-  </p>
--->
+Rovon (`Rovon-AI/rovon`) is currently in **beta** (including PyPI package `0.2.0b1` / GitHub pre-release tags such as `v0.1.0-beta.1`). It reads and writes **LeRobot v3.0+** Parquet, MP4, and JSON files directly without depending on `lerobot` or `torch`, keeping original dataset files untouched while storing edits non-destructively. When curation is done, export a frame-exact LeRobot v3.0+ ZIP archive ready for training.
+
+<p align="center">
+  <img src="./docs/images/rovon-demo.gif" alt="Rovon collaborative dataset curation demo showing live sync, presence, and conflict detection" width="960" />
+</p>
 
 ---
 
-## What You Can Do
+## Why Rovon
 
-### 1. Multimodal Inspection Studio (robotics visualizer workflow)
-- **60fps Synchronized Playback**: Play back multi-camera video (`0.5x`–`2x` speed, frame stepping) smoothly in the browser without UI stutter.
-- **Flexible Camera Workspace**: Arrange cameras with horizontal/vertical splits, drag-and-drop reordering, resizable dividers, Focus (pin one camera large with others as draggable PiP), Solo view (`Esc`), and one-click `Reset layout`.
-- **Telemetry & Fast Episode Browsing**: Inspect `observation.state` / `action` waveforms with click-and-drag seeking, and flip through 10,000–100,000 episodes quickly with arrow keys.
-
-### 2. Non-Destructive Timeline Curation & Frame-Exact Export (DAW / video-editor workflow)
-- **Source Files Stay Untouched**: Curated edits are stored separately from the original dataset on disk, so re-scanning datasets preserves existing edits.
-- **Timeline Editing**: Trim (`I` / `O`), Split (`S`), Merge multiple episodes, edit task instructions, soft-delete, and use up to 30 levels of per-tab Undo / Redo.
-- **Frame-Exact LeRobot v3.0+ ZIP Export**: Export trimmed and merged episodes as a re-indexed, training-ready LeRobot v3.0+ ZIP archive without frame drift.
-
-### 3. Team Governance & Real-Time Collaboration (Git / collaborative web-app workflow)
-- **Team Workspaces & Granular Permissions**: Organize datasets under `Personal` and shared teams with role-based access control and per-member permission overrides.
-- **Live Presence & Sync**: See which teammates are viewing or editing an episode, jump to their active episode in one click, and receive live updates while browsing.
-- **Safe Concurrent Editing**: Independent edits (such as task text vs. clip trims) merge automatically; conflicting edits open a diff modal to adopt latest, overwrite, or skip.
-
-<!--
-  Studio Screenshot Placeholder (uncomment and update the path once added)
-  <p align="center">
-    <img src="./docs/images/studio-overview.png" alt="Rovon Curation Studio" width="840" />
-  </p>
--->
+- **Parallel curation** — Split episodes across teammates and see who's working on what via live presence.
+- **Collision-safe** — Independent edits auto-merge; conflicts open a modal so changes are never silently overwritten.
+- **Frame-exact export** — Export non-destructive Trim / Split / Merge / Soft Delete edits as frame-exact LeRobot v3.0+ ZIP archives.
 
 ---
 
-## Quick Start (Docker)
-
-Launch PostgreSQL 16, the FastAPI backend, and the built React frontend with a single command—no manual PostgreSQL setup required (**estimated time: ~3–5 minutes on first build**, a few seconds on subsequent starts).
+## Quick Start
 
 > **Prerequisite**: [Docker](https://docs.docker.com/get-docker/) with Docker Compose v2 installed.
 
@@ -64,48 +42,38 @@ cd rovon
 docker compose up -d
 ```
 
-1. Open **`http://localhost:8000`** in your browser to reach the login / registration screen (DB tables and migrations are applied automatically and idempotently on startup).
-2. Stop containers with `docker compose down` (database data is persisted in the `rovon_pgdata` named volume).
-3. To wipe the database volume as well and start fresh, run `docker compose down -v`.
+Open **`http://localhost:8000`** in your browser to reach the login / registration screen (first build takes ~3–5 minutes; database tables and migrations are applied automatically on startup).
 
-> **⚠️ Production / Shared Environments**:
-> The default password in `compose.yaml` (`POSTGRES_PASSWORD=rovon_dev_password`) is for local evaluation only. **Always change it in production** (copy `.env.example` to `.env` and set a strong `POSTGRES_PASSWORD` before running `docker compose up -d`).
+> **Sample data (optional)**: If you have `uv` installed on the host, run `uv run --project backend python scripts/generate_dummy_dataset.py` to generate two original 2D-animated demo datasets (`rovon_arm_demo/` and `rovon_mobile_demo/`) directly under `./data/datasets/` (mounted into the container). Then import them from the Web UI's **Import Dataset → Local path** dialog (`/app/data/datasets/rovon_arm_demo`). *(Note: `scripts/` is not baked into the runtime Docker image, so a Docker-only host without `uv` cannot run the generator inside the container.)*
 
-> **Port Conflicts**:
-> If you see an error such as `Bind for 0.0.0.0:8000 failed: port is already allocated`, override `ROVON_PORT` via environment variable or `.env`:
-> ```bash
-> ROVON_PORT=8080 docker compose up -d
-> # Or add ROVON_PORT=8080 to .env and run docker compose up -d
-> ```
-> Then open `http://localhost:8080` in your browser.
+> **⚠️ Security**: `compose.yaml` ships with a local-only default database password (`POSTGRES_PASSWORD=rovon_dev_password`) — **always change it in shared or production environments.**
 
-### Customizing Dataset & Cache Directories (External Drives / Separate Disks)
+<details>
+<summary>Docker options: stopping, port conflicts, external drives, and non-root UID/GID (click to expand)</summary>
 
-By default, `./data/datasets` and `./data/.rovon_cache` are bind-mounted into the container. To keep large datasets on an external HDD/SSD and place the sprite/telemetry cache on a faster local SSD, configure these variables in `.env`:
+- **Stop / reset**: Run `docker compose down` to stop containers (database data persists in the `rovon_pgdata` named volume). Run `docker compose down -v` only when you want to wipe the database volume as well.
+- **Change the default password**: Copy `.env.example` to `.env` and set a strong `POSTGRES_PASSWORD` before running `docker compose up -d`.
+- **Port conflicts**: If you see `Bind for 0.0.0.0:8000 failed: port is already allocated`, override `ROVON_PORT` via environment variable or `.env`:
+  ```bash
+  ROVON_PORT=8080 docker compose up -d
+  # Or add ROVON_PORT=8080 to .env and run docker compose up -d
+  ```
+  Then open `http://localhost:8080` in your browser.
+- **Customizing dataset & cache directories (external drives / separate disks)**: By default, `./data/datasets` and `./data/.rovon_cache` are bind-mounted into the container. To keep large datasets on an external HDD/SSD and place the sprite/telemetry cache on a faster local SSD, set in `.env`:
+  ```dotenv
+  ROVON_DATASETS_HOST_DIR=/mnt/external-ssd/rovon/datasets
+  ROVON_CACHE_HOST_DIR=./data/.rovon_cache
+  ```
+  - **Pre-create custom directories**: If a host path does not exist yet, Docker may create it owned by `root`. Run `mkdir -p` before running `docker compose up -d`.
+  - **Symlink limitation**: Symlinks pointing outside the mounted host directory cannot be resolved inside the container; mount the target directory directly via `ROVON_DATASETS_HOST_DIR`.
+- **Non-root execution (Linux UID / GID alignment)**: The `app` container runs as a non-root user (`UID=1000` / `GID=1000` by default). On Linux, if your host user differs, check `id -u` / `id -g` and set them in `.env`:
+  ```dotenv
+  ROVON_UID=1001
+  ROVON_GID=1001
+  ```
+  Re-run `docker compose up -d` to apply (if existing directories already contain root-owned files, fix ownership with `sudo chown -R $(id -u):$(id -g) ./data/datasets ./data/.rovon_cache`).
 
-```dotenv
-ROVON_DATASETS_HOST_DIR=/mnt/external-ssd/rovon/datasets
-ROVON_CACHE_HOST_DIR=./data/.rovon_cache
-```
-
-- **Pre-create custom directories**: If a host path does not exist yet, Docker may create it owned by `root`. Run `mkdir -p` for those directories before running `docker compose up -d`.
-- **Symlink limitation**: Symlinks pointing outside the mounted host directory cannot be resolved inside the container; mount the target directory directly via `ROVON_DATASETS_HOST_DIR`.
-
-### Non-Root Execution (Linux UID / GID Alignment)
-
-For security and host file permission hygiene, the `app` container runs as a non-root user (`UID=1000` / `GID=1000` by default). On Linux, if your host user has a different UID or GID, set them in `.env` so files created under mounted directories remain owned by your user:
-
-```bash
-id -u  # check UID
-id -g  # check GID
-```
-
-```dotenv
-ROVON_UID=1001
-ROVON_GID=1001
-```
-
-Re-run `docker compose up -d` to apply (if existing directories already contain root-owned files, fix ownership with `sudo chown -R $(id -u):$(id -g) ./data/datasets ./data/.rovon_cache`).
+</details>
 
 ---
 
@@ -137,6 +105,25 @@ Rovon listens on `0.0.0.0:8000` by default and serves both the web UI and API fr
 2. Create a shared team on the **Teams** page (or assign an owner to the built-in `Default` team via `ROVON_INITIAL_OWNER_USERNAME`).
 3. Add teammates by **username** and grant an edit-capable role (`editor` or `admin`; `viewer` is read-only).
 4. Import (or move) the dataset into that team. Collaborators can then open the same dataset simultaneously with live presence avatars, SSE updates, safe 3-way auto-merge for independent `task`/`clips` edits, and conflict resolution modals.
+
+---
+
+## Features
+
+### Multimodal Inspection Studio
+- **60fps Synchronized Playback**: Play back multi-camera video (`0.5x`–`2x` speed, frame stepping) smoothly in the browser without UI stutter.
+- **Flexible Camera Workspace**: Arrange cameras with horizontal/vertical splits, drag-and-drop reordering, resizable dividers, Focus (pin one camera large with others as draggable PiP), Solo view (`Esc`), and one-click `Reset layout`.
+- **Telemetry & Fast Episode Browsing**: Inspect `observation.state` / `action` waveforms with click-and-drag seeking, and flip through 10,000–100,000 episodes quickly with arrow keys.
+
+### Non-Destructive Timeline Curation & Export
+- **Source Files Stay Untouched**: Curated edits are stored separately from the original dataset on disk, so re-scanning datasets preserves existing edits.
+- **Timeline Editing**: Trim (`I` / `O`), Split (`S`), Merge multiple episodes, edit task instructions, soft-delete, and use up to 30 levels of per-tab Undo / Redo.
+- **Frame-Exact LeRobot v3.0+ ZIP Export**: Export trimmed and merged episodes as a re-indexed, training-ready LeRobot v3.0+ ZIP archive without frame drift.
+
+### Team Governance & Real-Time Collaboration
+- **Team Workspaces & Granular Permissions**: Organize datasets under `Personal` and shared teams with role-based access control and per-member permission overrides.
+- **Live Presence & Sync**: See which teammates are viewing or editing an episode, jump to their active episode in one click, and receive live updates while browsing.
+- **Safe Concurrent Editing**: Independent edits (such as task text vs. clip trims) merge automatically; conflicting edits open a diff modal to adopt latest, overwrite, or skip.
 
 ---
 

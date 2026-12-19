@@ -10,51 +10,29 @@
 ![LeRobot v3.0+](https://img.shields.io/badge/LeRobot-v3.0%2B-orange)
 ![Python 3.11–3.13](https://img.shields.io/badge/Python-3.11%E2%80%933.13-blue)
 ![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-green)
+![Status: Beta](https://img.shields.io/badge/Status-Beta-yellow)
 [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/bNm4q7dyn)
 [![X](https://img.shields.io/badge/X-@Rovon__ai-000000?logo=x&logoColor=white)](https://x.com/Rovon_ai)
 
-**Rovon**（`Rovon-AI/rovon`）は、**LeRobot v3.0+** データセットの閲覧・非破壊編集・チーム共同キュレーションを行う Web プラットフォームです。Parquet / MP4 / JSON を直接読み書きするため `lerobot` や `torch` に依存せず、単一オリジンの FastAPI プロセスで API と Web UI を提供します。
+> **チームで LeRobot データセットを仕上げる** — エピソードを分担し、誰がどこを触っているか見ながら、互いの上書きを防いで編集できます。*（β版）*
 
-<!--
-  デモ動画プレースホルダー:
-  GitHub の README では相対パスの MP4 がプレイヤー展開されないことがあります。
-  公開時は GitHub の Issue / PR 欄へアップロードして発行した URL に `src` を差し替えてください。
-  <p align="center">
-    <video src="./docs/images/rovon-demo.mp4" controls width="840"></video>
-  </p>
--->
+Rovon（`Rovon-AI/rovon`）は現在 **β版** として公開しています（PyPI パッケージ `0.2.0b1` / GitHub プレリリースタグ `v0.1.0-beta.1` 等）。**LeRobot v3.0+** の Parquet / MP4 / JSON を直接読み書きするため `lerobot` や `torch` に依存せず、元ファイルは変えずに編集結果を非破壊で管理します。編集完了後は、フレームずれのない LeRobot v3.0+ ZIP としてエクスポートできます。
+
+<p align="center">
+  <img src="./docs/images/rovon-demo.gif" alt="Rovon 共同キュレーションデモ（ライブ同期・プレゼンス表示・競合検知）" width="960" />
+</p>
 
 ---
 
-## できること
+## Rovon を選ぶ理由
 
-### 1. 高速マルチモーダル再生（可視化ツール相当）
-- **60fps 同期再生**: 複数カメラの映像を `0.5x`〜`2x` 倍速・コマ送り対応で、ブラウザ上で途切れなく同期再生します。
-- **自由なカメラレイアウト**: 水平・垂直の複合分割、ドラッグ＆ドロップでの並び替え、境界リサイズ、Focus（1 カメラを大きく映し、他をドラッグ可能な PiP で重ねる）、Solo 表示（`Esc`）、ワンクリックの `Reset layout` に対応しています。
-- **波形連動＆高速スクラブ**: `observation.state` / `action` の波形グラフをクリック／ドラッグでシークでき、1 万〜10 万エピソード規模でも矢印キー長押しで素早く切り替えられます。
-
-### 2. 非破壊タイムライン編集 & フレーム厳密出力（DAW／動画編集ソフト相当）
-- **原盤データに触れない運用**: 編集状態は原盤データセットと分離して管理されるため、ディスク上のデータセットを再スキャンしても編集内容は失われません。
-- **タイムライン編集**: Trim（`I` / `O`）、Split（`S`）、複数エピソードの Merge、タスク文言の編集、論理削除、タブ単位で最大 30 世代の Undo / Redo が可能です。
-- **フレーム厳密な LeRobot v3.0+ ZIP エクスポート**: Trim や Merge 後のクリップをフレームずれなく再構築・再採番し、そのまま学習に使える LeRobot v3.0+ ZIP として出力します。
-
-### 3. チーム権限管理 & リアルタイム共同編集（Git / 共同編集 Web アプリ相当）
-- **チームワークスペース & 柔軟な権限管理**: 個人用・共有チームごとにデータセットを整理し、ロールベースのアクセス制御とメンバー単位の個別権限オーバーライドを設定できます。
-- **リアルタイムプレゼンス & 同期**: 誰がどのエピソードを閲覧・編集中かを確認でき、ワンクリックでそのエピソードへ移動できます。閲覧中は他メンバーの変更が即座に反映されます。
-- **安全な同時編集**: タスク文言とクリップ範囲など独立した編集は自動マージされ、衝突した変更は差分モーダルで「最新採用 / 上書き / スキップ」を選択できます。
-
-<!--
-  Studio スクリーンショットプレースホルダー（画像を追加したらコメントアウトを外してパスを更新してください）
-  <p align="center">
-    <img src="./docs/images/studio-overview.png" alt="Rovon Curation Studio" width="840" />
-  </p>
--->
+- **Parallel curation（並列キュレーション）** — エピソードを分担し、プレゼンス表示で互いの担当箇所がすぐ分かります。
+- **Collision-safe（衝突防止）** — 独立した編集は自動マージされ、競合時はモーダルで検知して黙って上書きしません。
+- **Frame-exact export（フレーム厳密出力）** — 非破壊の Trim / Split / Merge / 論理削除から、フレーム正確な LeRobot v3.0+ ZIP を書き出せます。
 
 ---
 
-## クイックスタート（Docker）
-
-PostgreSQL の手動構築なしで、1 コマンドでデータベース（PostgreSQL 16）・バックエンド・ビルド済みフロントエンドを起動できます（**所要時間の目安: 初回ビルド込みで約 3〜5 分**、2 回目以降は数秒）。
+## クイックスタート
 
 > **前提**: [Docker](https://docs.docker.com/get-docker/)（Docker Compose v2 対応）がインストールされていること。
 
@@ -64,48 +42,38 @@ cd rovon
 docker compose up -d
 ```
 
-1. ブラウザで **`http://localhost:8000`** を開くと、ログイン / アカウント登録画面が表示されます（初回起動時に DB テーブル作成とマイグレーションが自動実行されます）。
-2. 停止するときは `docker compose down` を実行します（DB データは名前付きボリューム `rovon_pgdata` に保持されるため消えません）。
-3. DB データも含めて完全に初期化したい場合のみ `docker compose down -v` を実行してください。
+ブラウザで **`http://localhost:8000`** を開くとログイン / アカウント登録画面が表示されます（初回ビルドは約 3〜5 分、DB テーブル作成とマイグレーションは起動時に自動実行されます）。
 
-> **⚠️ 本番環境・共有環境での注意**:
-> `compose.yaml` の開発用デフォルトパスワード（`POSTGRES_PASSWORD=rovon_dev_password`）はローカル試用専用です。**本番では必ず変更**してください（`.env.example` を `.env` にコピーし、`POSTGRES_PASSWORD` に強力なパスワードを設定してから `docker compose up -d` を実行してください）。
+> **サンプルデータ（任意）**: ホスト側に `uv` がある場合は、`uv run --project backend python scripts/generate_dummy_dataset.py` を実行すると、`./data/datasets/`（コンテナへマウント済み）に 2D アニメーション付きのオリジナルデモ 2 種（`rovon_arm_demo/`・`rovon_mobile_demo/`）を生成できます。生成後は Web UI の **Import Dataset → Local path** から `/app/data/datasets/rovon_arm_demo` を指定して取り込めます。（※ 実行用 Docker イメージ内に `scripts/` は含まれていないため、Docker のみの環境ではコンテナ内から生成スクリプトを実行できません。）
 
-> **ポート競合が発生した場合**:
-> `Bind for 0.0.0.0:8000 failed: port is already allocated` などのエラーが出た場合は、`.env` または環境変数で `ROVON_PORT` を別のポートに変更して再実行してください：
-> ```bash
-> ROVON_PORT=8080 docker compose up -d
-> # または .env に ROVON_PORT=8080 を追記して docker compose up -d
-> ```
-> 変更後は `http://localhost:8080` でアクセスできます。
+> **⚠️ セキュリティ**: `compose.yaml` の開発用デフォルトパスワード（`POSTGRES_PASSWORD=rovon_dev_password`）はローカル試用専用です。**共有・本番環境では必ず変更**してください。
 
-### データセット保存先・キャッシュ先の変更（別ディスク / 外付けストレージ）
+<details>
+<summary>Docker の詳細設定（停止・初期化・ポート競合・外部ドライブ・非 root UID/GID）（クリックして展開）</summary>
 
-デフォルトでは `./data/datasets` と `./data/.rovon_cache` がコンテナ内にバインドマウントされます。大容量のデータセットを外付け HDD/SSD に置き、キャッシュだけを高速なローカル SSD に分離したい場合は、`.env` に以下を設定してください：
+- **停止 / 初期化**: `docker compose down` で停止します（DB データは名前付きボリューム `rovon_pgdata` に保持）。DB データも消して初期化したい場合のみ `docker compose down -v` を実行してください。
+- **デフォルトパスワードの変更**: `.env.example` を `.env` にコピーし、`POSTGRES_PASSWORD` に強力なパスワードを設定してから `docker compose up -d` を実行してください。
+- **ポート競合が発生した場合**: `Bind for 0.0.0.0:8000 failed: port is already allocated` などのエラーが出た場合は、`.env` または環境変数で `ROVON_PORT` を変更します：
+  ```bash
+  ROVON_PORT=8080 docker compose up -d
+  # または .env に ROVON_PORT=8080 を追記して docker compose up -d
+  ```
+  変更後は `http://localhost:8080` でアクセスできます。
+- **データセット保存先・キャッシュ先の変更（別ディスク / 外付けストレージ）**: デフォルトでは `./data/datasets` と `./data/.rovon_cache` がコンテナ内にバインドマウントされます。分離したい場合は `.env` に以下を設定してください：
+  ```dotenv
+  ROVON_DATASETS_HOST_DIR=/mnt/external-ssd/rovon/datasets
+  ROVON_CACHE_HOST_DIR=./data/.rovon_cache
+  ```
+  - **事前にディレクトリを作成する**: 指定パスが存在しない場合、Docker が `root` 所有で作ってしまうことがあります。`docker compose up -d` の前に `mkdir -p` で作成してください。
+  - **シンボリックリンクの注意**: マウント外を指すシンボリックリンクはコンテナ内から辿れないため、対象ディレクトリを直接 `ROVON_DATASETS_HOST_DIR` に指定してください。
+- **非 root 実行（Linux での UID / GID 合わせ）**: `app` コンテナは非 root ユーザー（デフォルト `UID=1000` / `GID=1000`）で実行されます。Linux で UID / GID が異なる場合は `id -u` / `id -g` で確認し、`.env` に設定してください：
+  ```dotenv
+  ROVON_UID=1001
+  ROVON_GID=1001
+  ```
+  設定後は `docker compose up -d` で反映されます（既存ディレクトリに root 所有ファイルがある場合は `sudo chown -R $(id -u):$(id -g) ./data/datasets ./data/.rovon_cache` 等で修正してください）。
 
-```dotenv
-ROVON_DATASETS_HOST_DIR=/mnt/external-ssd/rovon/datasets
-ROVON_CACHE_HOST_DIR=./data/.rovon_cache
-```
-
-- **事前にディレクトリを作成する**: 指定したパスがホスト上に存在しない場合、Docker が `root` 所有で自動作成してしまうことがあります。`docker compose up -d` の前に `mkdir -p` で作成してください。
-- **シンボリックリンクの注意**: ホスト側のマウント外のパスを指すシンボリックリンクはコンテナ内から辿れないため、対象ディレクトリを直接 `ROVON_DATASETS_HOST_DIR` に指定してください。
-
-### 非 root 実行（Linux での UID / GID 合わせ）
-
-`app` コンテナはセキュリティとホスト側ファイルの権限保護のため、非 root ユーザー（デフォルト `UID=1000` / `GID=1000`）で実行されます。Linux 環境でご自身のユーザーの UID / GID が `1000` 以外の場合は、`.env` に以下を設定して所有者を一致させてください：
-
-```bash
-id -u  # UID を確認
-id -g  # GID を確認
-```
-
-```dotenv
-ROVON_UID=1001
-ROVON_GID=1001
-```
-
-設定後は `docker compose up -d` で反映されます（既存ディレクトリに root 所有のファイルがある場合は `sudo chown -R $(id -u):$(id -g) ./data/datasets ./data/.rovon_cache` 等で所有者を変更してください）。
+</details>
 
 ---
 
@@ -137,6 +105,25 @@ Rovon はデフォルトで `0.0.0.0:8000` で待ち受け、Web UI と API を�
 2. **Teams** 画面で共有チームを作成します（既存の共有 `Default` チームを使う場合は `ROVON_INITIAL_OWNER_USERNAME` でオーナーを指定）。
 3. チームにメンバーを**ユーザー名指定**で追加し、`editor` または `admin` など編集可能なロールを付与します（`viewer` は閲覧専用）。
 4. 対象データセットをそのチームへインポート（または移動）すれば、同じデータセットを同時に開いてプレゼンス表示・SSE 自動同期・3-Way 自動マージ・競合差分モーダル付きで同時編集できます。
+
+---
+
+## 機能詳細
+
+### 高速マルチモーダル再生
+- **60fps 同期再生**: 複数カメラの映像を `0.5x`〜`2x` 倍速・コマ送り対応で、ブラウザ上で途切れなく同期再生します。
+- **自由なカメラレイアウト**: 水平・垂直の複合分割、ドラッグ＆ドロップでの並び替え、境界リサイズ、Focus（1 カメラを大きく映し、他をドラッグ可能な PiP で重ねる）、Solo 表示（`Esc`）、ワンクリックの `Reset layout` に対応しています。
+- **波形連動＆高速スクラブ**: `observation.state` / `action` の波形グラフをクリック／ドラッグでシークでき、1 万〜10 万エピソード規模でも矢印キー長押しで素早く切り替えられます。
+
+### 非破壊タイムライン編集 & 出力
+- **原盤データに触れない運用**: 編集状態は原盤データセットと分離して管理されるため、ディスク上のデータセットを再スキャンしても編集内容は失われません。
+- **タイムライン編集**: Trim（`I` / `O`）、Split（`S`）、複数エピソードの Merge、タスク文言の編集、論理削除、タブ単位で最大 30 世代の Undo / Redo が可能です。
+- **フレーム厳密な LeRobot v3.0+ ZIP エクスポート**: Trim や Merge 後のクリップをフレームずれなく再構築・再採番し、そのまま学習に使える LeRobot v3.0+ ZIP として出力します。
+
+### チーム権限管理 & リアルタイム共同編集
+- **チームワークスペース & 柔軟な権限管理**: 個人用・共有チームごとにデータセットを整理し、ロールベースのアクセス制御とメンバー単位の個別権限オーバーライドを設定できます。
+- **リアルタイムプレゼンス & 同期**: 誰がどのエピソードを閲覧・編集中かを確認でき、ワンクリックでそのエピソードへ移動できます。閲覧中は他メンバーの変更が即座に反映されます。
+- **安全な同時編集**: タスク文言とクリップ範囲など独立した編集は自動マージされ、衝突した変更は差分モーダルで「最新採用 / 上書き / スキップ」を選択できます。
 
 ---
 
