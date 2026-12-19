@@ -266,7 +266,17 @@ npm run dev
 - **Auto-Migration & Default Team**: Tables and migrations apply automatically on startup. Assign the `Default` team owner via `ROVON_INITIAL_OWNER_USERNAME` or `uv run --project backend python -m rovon_server.team_cli set-default-owner <username>`.
 - **Fetching Hugging Face Datasets (Git LFS)**: If you `git clone` a dataset from Hugging Face Hub, run `git lfs pull` (or use `hf download`).
 
-### 4. Tests & Verification
+### 4. Generate Demo Datasets (Optional)
+
+Generate original Rovon 2D-animated demo dataset directories (`rovon_arm_demo/` and `rovon_mobile_demo/`, 5 episodes each, strictly synchronized with `observation.state` / `action` waveforms) under `./data/datasets/`:
+
+```bash
+uv run --project backend python scripts/generate_dummy_dataset.py
+# Example: generate a single dataset to a custom folder (creates /tmp/rovon_arm_demo/)
+# uv run --project backend python scripts/generate_dummy_dataset.py --dataset rovon_arm_demo --output-dir /tmp
+```
+
+### 5. Tests & Verification
 
 ```bash
 cd backend && uv run ruff check src tests && uv run python -m unittest discover -s tests

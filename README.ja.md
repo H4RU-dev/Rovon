@@ -266,7 +266,17 @@ npm run dev
 - **自動マイグレーションと Default チーム**: 起動時にテーブル作成・移行が自動実行されます。`Default` チームのオーナーは `ROVON_INITIAL_OWNER_USERNAME` または `uv run --project backend python -m rovon_server.team_cli set-default-owner <username>` で指定できます。
 - **Hugging Face データセットの取得（Git LFS）**: `git clone` した場合は `git lfs pull` を実行するか `hf download` を使用してください。
 
-### 4. テスト・検証コマンド
+### 4. デモ用ダミーデータセットの生成（任意）
+
+Rovon オリジナルの 2D アニメーション付きデモデータセット（`rovon_arm_demo/`・`rovon_mobile_demo/`、各 5 エピソード・波形完全連動）を `./data/datasets/` 配下に通常のディレクトリとして生成できます：
+
+```bash
+uv run --project backend python scripts/generate_dummy_dataset.py
+# 例: 個別指定・出力先変更（/tmp/rovon_arm_demo/ に生成）
+# uv run --project backend python scripts/generate_dummy_dataset.py --dataset rovon_arm_demo --output-dir /tmp
+```
+
+### 5. テスト・検証コマンド
 
 ```bash
 cd backend && uv run ruff check src tests && uv run python -m unittest discover -s tests
