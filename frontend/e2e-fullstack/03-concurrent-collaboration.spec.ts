@@ -20,7 +20,7 @@ test("two concurrent editors share soft presence, auto-follow clean updates, pre
   const aliceName = `fsalice${suffix}`;
   const bobName = `fsbob${suffix}`;
   const password = "FsCollab123";
-  const datasetName = `so101_collab_${suffix}`;
+  const datasetName = `demo_collab_${suffix}`;
 
   const ctxA: BrowserContext = await browser.newContext();
   const ctxB: BrowserContext = await browser.newContext();
