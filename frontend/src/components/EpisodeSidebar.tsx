@@ -1,11 +1,12 @@
 import { Download, GitMerge, Loader2, Search, Trash2, Upload, X } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { EpisodeRow } from "@/components/studio/EpisodeRow";
+import { EpisodeRow, type EpisodeSelectModifiers } from "@/components/studio/EpisodeRow";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { resolvePrimaryPreviewCameraKey } from "@/lib/episodeHoverPreview";
 import { formatMessage, useLocale } from "@/lib/i18n";
 import { computeScrollTargetForIndex, computeVirtualWindow } from "@/lib/virtualList";
-import type { EpisodeSummary, PresenceParticipant } from "@/types/rovon";
+import type { CameraInfo, EpisodeSummary, PresenceParticipant } from "@/types/rovon";
 
 const EPISODE_ROW_HEIGHT_PX = 56;
 const VIRTUAL_OVERSCAN_ROWS = 8;
@@ -16,7 +17,10 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 
 interface EpisodeSidebarProps {
   episodes: EpisodeSummary[];
+  datasetCameras?: CameraInfo[];
+  cacheVersion?: number;
   selectedEpisodeId: string;
+  focusedEpisodeId?: string;
   selectedDatasetId: string;
   selectedMergeIds: string[];
   searchQuery: string;
@@ -35,7 +39,7 @@ interface EpisodeSidebarProps {
   canExport?: boolean;
   presenceByEpisode?: Map<string, PresenceParticipant[]>;
   onSearchChange: (query: string) => void;
-  onSelectEpisode: (episodeId: string) => void;
+  onSelectEpisode: (episodeId: string, modifiers?: EpisodeSelectModifiers) => void;
   onDeleteEpisode: (episodeId: string) => void;
   onToggleMergeId: (episodeId: string) => void;
   onClearMergeSelection: () => void;
@@ -57,7 +61,10 @@ function formatEpisodeStatsLabel(total: number, deleted: number): string {
 
 function EpisodeSidebarInner({
   episodes,
+  datasetCameras = [],
+  cacheVersion = 0,
   selectedEpisodeId,
+  focusedEpisodeId = "",
   selectedDatasetId,
   selectedMergeIds,
   searchQuery,
@@ -96,6 +103,10 @@ function EpisodeSidebarInner({
   const [viewportHeight, setViewportHeight] = useState<number>(DEFAULT_VIEWPORT_HEIGHT_PX);
 
   const selectedMergeSet = useMemo(() => new Set(selectedMergeIds), [selectedMergeIds]);
+  const primaryCameraKey = useMemo(
+    () => resolvePrimaryPreviewCameraKey(datasetCameras),
+    [datasetCameras],
+  );
   const visibleEpisodes = useMemo(
     () => (showDeleted ? episodes : episodes.filter((ep) => !ep.is_deleted)),
     [episodes, showDeleted],
@@ -164,9 +175,10 @@ function EpisodeSidebarInner({
     [visibleEpisodes, virtualWindow.startIndex, virtualWindow.endIndex],
   );
 
-  const selectedIndex = useMemo(
-    () => (selectedEpisodeId ? visibleEpisodes.findIndex((ep) => ep.id === selectedEpisodeId) : -1),
-    [visibleEpisodes, selectedEpisodeId],
+  const scrollTargetId = focusedEpisodeId || selectedEpisodeId;
+  const scrollTargetIndex = useMemo(
+    () => (scrollTargetId ? visibleEpisodes.findIndex((ep) => ep.id === scrollTargetId) : -1),
+    [visibleEpisodes, scrollTargetId],
   );
   const lastScrolledEpisodeIdRef = useRef<string | null>(null);
 
@@ -190,21 +202,21 @@ function EpisodeSidebarInner({
   ]);
 
   useIsomorphicLayoutEffect(() => {
-    if (!selectedEpisodeId) {
+    if (!scrollTargetId) {
       lastScrolledEpisodeIdRef.current = null;
       return;
     }
     const container = scrollContainerRef.current;
-    if (!container || selectedIndex < 0 || isLoadingEpisodes) {
+    if (!container || scrollTargetIndex < 0 || isLoadingEpisodes) {
       return;
     }
-    if (lastScrolledEpisodeIdRef.current === selectedEpisodeId) {
+    if (lastScrolledEpisodeIdRef.current === scrollTargetId) {
       return;
     }
-    lastScrolledEpisodeIdRef.current = selectedEpisodeId;
+    lastScrolledEpisodeIdRef.current = scrollTargetId;
 
     const targetTop = computeScrollTargetForIndex(
-      selectedIndex,
+      scrollTargetIndex,
       container.scrollTop,
       viewportHeight,
       EPISODE_ROW_HEIGHT_PX,
@@ -220,7 +232,7 @@ function EpisodeSidebarInner({
       container.scrollTop = targetTop;
     }
     setScrollTop((prev) => (prev === targetTop ? prev : targetTop));
-  }, [selectedEpisodeId, selectedIndex, viewportHeight, isLoadingEpisodes]);
+  }, [scrollTargetId, scrollTargetIndex, viewportHeight, isLoadingEpisodes]);
 
   return (
     <aside
@@ -329,7 +341,12 @@ function EpisodeSidebarInner({
                   >
                     <EpisodeRow
                       episode={ep}
+                      primaryCameraKey={primaryCameraKey}
+                      cacheVersion={cacheVersion}
                       isSelected={ep.id === selectedEpisodeId}
+                      isFocused={Boolean(
+                        focusedEpisodeId && ep.id === focusedEpisodeId && ep.id !== selectedEpisodeId,
+                      )}
                       isCheckedForMerge={selectedMergeSet.has(ep.id)}
                       isMutating={isMutating}
                       canEdit={canEdit}
