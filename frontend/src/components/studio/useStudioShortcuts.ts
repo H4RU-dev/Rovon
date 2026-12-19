@@ -41,6 +41,22 @@ export function useStudioShortcuts(handlers: KeyboardShortcutHandlers): void {
   const arrowRafIdRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const flushPendingArrow = () => {
+      if (arrowRafIdRef.current !== null && typeof window !== "undefined") {
+        window.cancelAnimationFrame(arrowRafIdRef.current);
+        arrowRafIdRef.current = null;
+      }
+      const delta = pendingArrowDeltaRef.current;
+      const resolvedMode = pendingArrowModeRef.current;
+      pendingArrowDeltaRef.current = 0;
+      if (delta === 0) {
+        return;
+      }
+      handlersRef.current.onNavigateEpisodeDelta(delta, resolvedMode, {
+        debounceMedia: true,
+      });
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
       const h = handlersRef.current;
       if (h.modalOpen || isEditableTarget(event.target)) {
@@ -77,15 +93,7 @@ export function useStudioShortcuts(handlers: KeyboardShortcutHandlers): void {
         }
         arrowRafIdRef.current = window.requestAnimationFrame(() => {
           arrowRafIdRef.current = null;
-          const delta = pendingArrowDeltaRef.current;
-          const resolvedMode = pendingArrowModeRef.current;
-          pendingArrowDeltaRef.current = 0;
-          if (delta === 0) {
-            return;
-          }
-          handlersRef.current.onNavigateEpisodeDelta(delta, resolvedMode, {
-            debounceMedia: true,
-          });
+          flushPendingArrow();
         });
         return;
       }
@@ -96,6 +104,8 @@ export function useStudioShortcuts(handlers: KeyboardShortcutHandlers): void {
         }
         if (event.code === "Space") {
           event.preventDefault();
+          // Flush any coalesced arrow navigation so Ctrl+Space toggles the latest focused episode.
+          flushPendingArrow();
           h.onToggleFocusedSelection();
           return;
         }
