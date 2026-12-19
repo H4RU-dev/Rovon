@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import __version__
 from .auth_router import auth_router, user_router
 from .database import dispose_engine, init_db, load_env
 from .export_jobs import export_job_manager
@@ -75,7 +76,7 @@ def create_app() -> FastAPI:
     application = FastAPI(
         title="Rovon API",
         description="Rovon-AI Rovon API for LeRobot v3.0+ dataset inspection",
-        version="0.1.0",
+        version=__version__,
         lifespan=lifespan,
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,

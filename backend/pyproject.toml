@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "rovon"
-version = "0.1.0"
+version = "0.2.0b1"
 description = "Unified dataset inspection and curation platform for LeRobot v3.0+ robotics datasets"
 readme = "README.md"
 license = "Apache-2.0"
