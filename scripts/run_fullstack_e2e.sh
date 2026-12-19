@@ -33,7 +33,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-echo "[fullstack-e2e] Generating dummy LeRobot v3.0 dataset (so101_sample)..."
+echo "[fullstack-e2e] Generating dummy LeRobot v3.0 dataset (rovon_arm_demo)..."
 uv run --project "${ROOT_DIR}/backend" python -c '
 import sys
 from pathlib import Path
@@ -81,7 +81,7 @@ fi
 
 echo "[fullstack-e2e] Running Playwright full-stack tests against ${SERVER_URL}..."
 set +e
-FULLSTACK_IMPORT_SOURCE="${STAGING_DIR}/so101_sample" \
+FULLSTACK_IMPORT_SOURCE="${STAGING_DIR}/rovon_arm_demo" \
 PLAYWRIGHT_FULLSTACK_PORT="${SERVER_PORT}" \
 PLAYWRIGHT_FULLSTACK_BASE_URL="${SERVER_URL}" \
   npm --prefix "${ROOT_DIR}/frontend" run test:e2e:fullstack

@@ -9,7 +9,7 @@ test("imports a real LeRobot v3.0 dataset, persists task edits across reload in 
   const suffix = `${Date.now().toString(36).slice(-5)}${Math.floor(Math.random() * 100)}`;
   const username = `fscur${suffix}`;
   const password = "FsPass123";
-  const datasetName = `so101_fs_${suffix}`;
+  const datasetName = `demo_fs_${suffix}`;
 
   try {
     // 1) Register an isolated test user

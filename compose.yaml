@@ -1,0 +1,62 @@
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rovon}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rovon_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-rovon}
+    volumes:
+      - rovon_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-rovon} -d $${POSTGRES_DB:-rovon}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    # Run as non-root; set ROVON_UID / ROVON_GID in .env to match your host user on Linux
+    user: "${ROVON_UID:-1000}:${ROVON_GID:-1000}"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${ROVON_PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-rovon}:${POSTGRES_PASSWORD:-rovon_dev_password}@db:5432/${POSTGRES_DB:-rovon}
+      ROVON_HOST: 0.0.0.0
+      ROVON_PORT: "8000"
+      ROVON_FRONTEND_DIST_DIR: /app/frontend/dist
+      ROVON_DATASETS_DIR: /app/data/datasets
+      ROVON_CACHE_DIR: /app/data/.rovon_cache
+      ROVON_ENABLE_DOCS: ${ROVON_ENABLE_DOCS:-true}
+      ROVON_DEV_AUTH_MODE: ${ROVON_DEV_AUTH_MODE:-false}
+      ROVON_ALLOW_REGISTRATION: ${ROVON_ALLOW_REGISTRATION:-true}
+      ROVON_SESSION_TTL_HOURS: ${ROVON_SESSION_TTL_HOURS:-168}
+      ROVON_DEV_SESSION_TTL_HOURS: ${ROVON_DEV_SESSION_TTL_HOURS:-24}
+      ROVON_COOKIE_SECURE: ${ROVON_COOKIE_SECURE:-auto}
+      ROVON_DEFAULT_TEAM_AUTO_JOIN: ${ROVON_DEFAULT_TEAM_AUTO_JOIN:-false}
+      ROVON_INITIAL_OWNER_USERNAME: ${ROVON_INITIAL_OWNER_USERNAME:-}
+    volumes:
+      - "${ROVON_DATASETS_HOST_DIR:-./data/datasets}:/app/data/datasets"
+      - "${ROVON_CACHE_HOST_DIR:-./data/.rovon_cache}:/app/data/.rovon_cache"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/app/backend/.venv/bin/python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+volumes:
+  rovon_pgdata:
