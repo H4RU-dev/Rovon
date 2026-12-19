@@ -1,6 +1,5 @@
 import {
   ChevronDown,
-  Cpu,
   Database,
   Home,
   Loader2,
@@ -140,14 +139,6 @@ export function WorkspaceShell({ children }: { children: ReactNode }) {
       label: messages.nav.team,
       icon: Users,
       isActive: pathname === "/teams" || pathname.startsWith("/teams/"),
-    },
-    {
-      id: "robots",
-      label: messages.workspace.robotsNavLabel,
-      icon: Cpu,
-      isActive: false,
-      disabled: true,
-      unimplemented: true,
     },
   ];
 

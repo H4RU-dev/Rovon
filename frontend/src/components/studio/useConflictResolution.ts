@@ -235,7 +235,7 @@ export function useConflictResolution({
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         const nextReason = parseConflictReason(err);
-        let fresh: EpisodeDetail | null = null;
+        let fresh: EpisodeDetail | null;
         try {
           fresh = await fetchEpisodeDetail(action.episodeId, undefined, { includePreview: false });
         } catch {

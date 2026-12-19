@@ -2,7 +2,6 @@ import {
   ArrowLeft,
   Globe,
   HardDrive,
-  KeyRound,
   Loader2,
   MonitorSmartphone,
   Palette,
@@ -20,8 +19,6 @@ import { SettingsLanguageSection } from "@/components/settings/SettingsLanguageS
 import { SettingsPlaybackSection } from "@/components/settings/SettingsPlaybackSection";
 import { SettingsProfileSection } from "@/components/settings/SettingsProfileSection";
 import { SettingsStorageSection } from "@/components/settings/SettingsStorageSection";
-import { SettingsTokensSection } from "@/components/settings/SettingsTokensSection";
-import { UnimplementedBadge } from "@/components/UnimplementedBadge";
 import { UserAvatar } from "@/components/UserAvatar";
 import { Button } from "@/components/ui/button";
 import { useLocale } from "@/lib/i18n";
@@ -33,8 +30,7 @@ type SettingsSectionId =
   | "playback"
   | "language"
   | "sessions"
-  | "storage"
-  | "tokens";
+  | "storage";
 
 const VALID_SECTIONS = new Set<SettingsSectionId>([
   "profile",
@@ -44,7 +40,6 @@ const VALID_SECTIONS = new Set<SettingsSectionId>([
   "language",
   "sessions",
   "storage",
-  "tokens",
 ]);
 
 function parseSectionParam(raw: string | null | undefined): SettingsSectionId {
@@ -98,7 +93,6 @@ export default function SettingsPage() {
     id: SettingsSectionId;
     label: string;
     icon: typeof User;
-    unimplemented?: boolean;
   }> = [
     { id: "profile", label: s.nav.profile, icon: User },
     { id: "account", label: s.nav.account, icon: Shield },
@@ -111,26 +105,15 @@ export default function SettingsPage() {
     id: SettingsSectionId;
     label: string;
     icon: typeof User;
-    unimplemented?: boolean;
   }> = [
     { id: "sessions", label: s.nav.sessions, icon: MonitorSmartphone },
     { id: "storage", label: s.nav.storage, icon: HardDrive },
-  ];
-
-  const developerItems: ReadonlyArray<{
-    id: SettingsSectionId;
-    label: string;
-    icon: typeof User;
-    unimplemented?: boolean;
-  }> = [
-    { id: "tokens", label: s.nav.tokens, icon: KeyRound, unimplemented: true },
   ];
 
   const renderNavItem = (item: {
     id: SettingsSectionId;
     label: string;
     icon: typeof User;
-    unimplemented?: boolean;
   }) => {
     const Icon = item.icon;
     const isActive = activeSection === item.id;
@@ -162,7 +145,6 @@ export default function SettingsPage() {
           />
           <span className="truncate">{item.label}</span>
         </span>
-        {item.unimplemented && <UnimplementedBadge compact />}
       </button>
     );
   };
@@ -243,13 +225,6 @@ export default function SettingsPage() {
                   </div>
                   <div className="space-y-0.5">{accessItems.map(renderNavItem)}</div>
                 </div>
-
-                <div className="border-t border-neutral-200 pt-4 dark:border-neutral-800">
-                  <div className="mb-1.5 px-3 text-[11px] font-bold tracking-wider text-neutral-500 uppercase dark:text-neutral-400">
-                    {s.groupDeveloper}
-                  </div>
-                  <div className="space-y-0.5">{developerItems.map(renderNavItem)}</div>
-                </div>
               </nav>
             </aside>
 
@@ -271,7 +246,6 @@ export default function SettingsPage() {
                 />
               )}
               {activeSection === "storage" && <SettingsStorageSection />}
-              {activeSection === "tokens" && <SettingsTokensSection />}
             </main>
           </div>
         </div>

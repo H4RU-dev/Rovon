@@ -1,11 +1,10 @@
-import { Link2, Loader2, SlidersHorizontal, UserPlus } from "lucide-react";
+import { Loader2, SlidersHorizontal, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { MemberPermissionDrawer } from "@/components/teams/MemberPermissionDrawer";
 import { RemoveMemberDialog } from "@/components/teams/RemoveMemberDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { UnimplementedBadge } from "@/components/UnimplementedBadge";
 import { UserAvatar } from "@/components/UserAvatar";
 import { ASSIGNABLE_ROLES, formatIsoDate } from "@/components/teams/teamPermissions";
 import { useLocale } from "@/lib/i18n";
@@ -45,7 +44,6 @@ export function TeamMembersTab({
 
   const [usernameInput, setUsernameInput] = useState("");
   const [roleInput, setRoleInput] = useState<AssignableTeamRole>("editor");
-  const [inviteNotice, setInviteNotice] = useState("");
   const [drawerMember, setDrawerMember] = useState<TeamMemberSummary | null>(null);
 
   const canManageMembers = team.my_permissions.can_manage_members && !team.is_personal;
@@ -91,24 +89,11 @@ export function TeamMembersTab({
       {/* Invitation & Direct Add Area */}
       {canManageMembers && (
         <div className="rounded border border-neutral-200 bg-neutral-50 p-5 dark:border-neutral-800 dark:bg-neutral-900">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-neutral-950 dark:text-neutral-50">{t.addMemberTitle}</h2>
-              <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
-                {tm.addSubtitle}
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setInviteNotice(tm.inviteNotice)}
-              className="h-9 gap-1.5 rounded border-neutral-300 bg-white px-3.5 text-sm font-medium text-neutral-800 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-950 dark:text-neutral-200 dark:hover:bg-neutral-800"
-            >
-              <Link2 className="h-4 w-4 text-neutral-500 dark:text-neutral-400" strokeWidth={1.75} />
-              <span>{tm.issueInviteButton}</span>
-              <UnimplementedBadge compact />
-            </Button>
+          <div>
+            <h2 className="text-base font-bold text-neutral-950 dark:text-neutral-50">{t.addMemberTitle}</h2>
+            <p className="mt-0.5 text-sm text-neutral-600 dark:text-neutral-400">
+              {tm.addSubtitle}
+            </p>
           </div>
 
           <form onSubmit={(e) => void handleSubmitAdd(e)} className="mt-4 flex flex-wrap gap-2.5">
@@ -146,12 +131,6 @@ export function TeamMembersTab({
               <span>{t.addMemberButton}</span>
             </Button>
           </form>
-
-          {inviteNotice && (
-            <div className="mt-3 rounded border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-700 dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-300">
-              {inviteNotice}
-            </div>
-          )}
         </div>
       )}
 

@@ -1,7 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Link } from "react-router";
-import { UnimplementedBadge } from "@/components/UnimplementedBadge";
 import { useLocale } from "@/lib/i18n";
 import type { TeamSummary } from "@/types/rovon";
 
@@ -12,7 +11,6 @@ export interface WorkspaceNavItem {
   icon: LucideIcon;
   isActive: boolean;
   disabled?: boolean;
-  unimplemented?: boolean;
 }
 
 interface WorkspaceSidebarProps {
@@ -53,11 +51,7 @@ export function WorkspaceSidebar({
             return (
               <div
                 key={item.id}
-                title={
-                  sidebarCollapsed
-                    ? `${item.label} (${messages.common.unimplemented})`
-                    : undefined
-                }
+                title={sidebarCollapsed ? item.label : undefined}
                 aria-disabled="true"
                 className={`flex h-9 cursor-not-allowed items-center rounded text-sm font-medium text-neutral-400 dark:text-neutral-600 ${
                   sidebarCollapsed ? "justify-center px-0" : "justify-between px-3"
@@ -67,7 +61,6 @@ export function WorkspaceSidebar({
                   <Icon className="h-4 w-4 shrink-0 text-neutral-300 dark:text-neutral-600" strokeWidth={1.75} />
                   {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
                 </span>
-                {!sidebarCollapsed && item.unimplemented && <UnimplementedBadge compact />}
               </div>
             );
           }

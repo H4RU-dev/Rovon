@@ -2,7 +2,6 @@ import type { AppMessages } from "@/lib/locales/types";
 
 export const JA_MESSAGES: AppMessages = {
   common: {
-    unimplemented: "未実装",
     themeLabel: "テーマ",
     themeModeAria: "テーマモード",
     themeSystem: "システム",
@@ -11,7 +10,6 @@ export const JA_MESSAGES: AppMessages = {
     cancel: "キャンセル",
   },
   workspace: {
-    robotsNavLabel: "ロボット連携",
     collapseSidebar: "サイドバーを折りたたむ",
     expandSidebarTitle: "Expand workspace sidebar",
     collapseSidebarTitle: "Collapse workspace sidebar",
@@ -258,9 +256,6 @@ export const JA_MESSAGES: AppMessages = {
     tabGeneral: "General",
     members: {
       addSubtitle: "既存の Rovon ユーザー名を指定してチームへ追加します。",
-      issueInviteButton: "招待リンクを発行",
-      inviteNotice:
-        "招待リンク発行 API は次期フェーズで実装予定です。現在は左のフォームからユーザー名で直接追加できます。",
       colUser: "ユーザー",
       colRole: "ロール",
       colJoined: "参加日",
@@ -285,15 +280,11 @@ export const JA_MESSAGES: AppMessages = {
         "選択したデータセットのインデックスと管理ファイルを削除します。ローカルリンク（シンボリックリンク）の場合はリンクのみ解除され、元のディレクトリは保護されます。",
       selectAllAria: "すべて選択",
       colDataset: "データセット名",
-      colDiskSize: "ディスク使用量",
-      colSource: "取り込み元",
       colReviewStatus: "レビュー状態",
       colCreator: "作成者",
       colActions: "操作",
     },
     activity: {
-      bannerNotice:
-        "メンバー変更・権限更新・データセット移動/削除の監査履歴 API は次期フェーズで接続されます。",
       searchPlaceholder: "実行者・対象リソースで絞り込み...",
       filterAria: "操作種別フィルタ",
       filterAll: "すべての操作",
@@ -437,7 +428,6 @@ export const JA_MESSAGES: AppMessages = {
     identitySubtitle:
       "個人アカウントとアプリケーション全体の設定（チーム固有の設定は各チームのページから変更します）",
     groupAccess: "Access",
-    groupDeveloper: "Developer settings",
     nav: {
       profile: "プロフィール",
       account: "アカウント",
@@ -446,7 +436,6 @@ export const JA_MESSAGES: AppMessages = {
       language: "言語と地域",
       sessions: "セッション",
       storage: "ストレージとキャッシュ",
-      tokens: "個人用アクセストークン",
     },
     profile: {
       title: "公開プロフィール",
@@ -643,8 +632,6 @@ export const JA_MESSAGES: AppMessages = {
       currentBrowser: "現在のブラウザ",
       currentBadge: "Current",
       signOut: "ログアウト",
-      unimplementedNotice:
-        "他端末のセッション一覧表示および個別強制ログアウト（Revoke）API は次期フェーズで接続予定です。",
     },
     storage: {
       title: "ストレージとキャッシュ",
@@ -707,81 +694,5 @@ export const JA_MESSAGES: AppMessages = {
       clearDialogConfirm: "削除を実行",
       clearDialogError: "キャッシュの削除に失敗しました。再度お試しください。",
     },
-    tokens: {
-      title: "Personal access tokens",
-      description:
-        "CLI や Python スクリプト、自動化パイプラインから Rovon API へアクセスするための個人用トークンです。",
-      generateButton: "新しいトークンを発行",
-      generateNotice:
-        "Personal access token の発行・スコープ検証・失効 API は次期フェーズで実装予定です。",
-      colNote: "トークン名",
-      colScopes: "スコープ",
-      colLastUsed: "最終使用",
-      colExpiration: "有効期限",
-      colAction: "操作",
-      emptyTitle: "発行済みの個人用アクセストークンはありません",
-      emptyDesc:
-        "トークンはハッシュ化して安全に保管され、発行時に 1 回のみ表示される設計になります。",
-    },
-  },
-  settingsPage: {
-    title: "設定",
-    subtitle: "キュレーションスタジオの再生動作・表示言語・アカウント設定を管理します。",
-    sectionGeneral: "一般・再生設定",
-    sectionAccount: "アカウント",
-    sectionTokens: "個人用 API トークン",
-    generalTitle: "再生・表示設定",
-    generalDescription: "変更内容はブラウザに自動保存され、キュレーションスタジオに即時反映されます。",
-    autoPlayLabel: "エピソード選択時に自動再生",
-    autoPlayDescription: "エピソードを切り替えたときに先頭から自動的に再生を開始します。",
-    showDeletedLabel: "削除済みエピソードを表示",
-    showDeletedDescription: "論理削除されたエピソードをサイドバーの一覧に表示します。",
-    playbackRateLabel: "デフォルト再生速度",
-    playbackRateDescription: "スタジオ起動時および初期再生時の基準再生速度を設定します。",
-    languageLabel: "表示言語",
-    languageDescription: "UI 全体の表示言語（日本語 / English）を切り替えます。",
-    accountTitle: "アカウント情報",
-    accountDescription: "現在サインインしているアカウントとセッション情報です。",
-    usernameField: "ユーザー名",
-    displayNameField: "表示名",
-    authModeField: "認証方式",
-    sessionExpiresField: "セッション有効期限",
-    passwordChangeTitle: "パスワード変更",
-    passwordChangePlanned: "パスワード変更 API は今後のアップデートで実装予定です。",
-    tokensTitle: "個人用 API トークン",
-    tokensDescription: "CLI や外部スクリプトから Rovon API へアクセスするためのトークン管理領域です。",
-    plannedBadge: "今後対応予定",
-    tokensPlannedNotice: "トークン発行・失効のバックエンド API は次期フェーズで実装予定です。",
-  },
-  ingest: {
-    title: "ロボット連携・自動インポート",
-    subtitle: "実機ロボットやエッジノードからの LeRobot データセット自動受信設定を管理します。",
-    previewBadge: "UI プレビュー",
-    previewBanner:
-      "自動インポート用バックエンド API および Ingest キー認証は次期フェーズで実装予定です。現在は画面構成プレビューとして表示しています。",
-    keysTitle: "Ingest API キー",
-    keysDescription: "チームに紐づく送信専用キーの発行・失効を管理します。",
-    issueKeyButton: "新規キー発行",
-    colKeyName: "キー名",
-    colTargetTeam: "対象チーム",
-    colScope: "権限スコープ",
-    colLastUsed: "最終使用日時",
-    colStatus: "ステータス",
-    keysEmpty: "発行済みの Ingest API キーはありません。",
-    rulesTitle: "送信先ルール",
-    rulesDescription: "受信データの格納先チームと追記ポリシーを定義します。",
-    targetTeamLabel: "受け入れ先チーム",
-    ingestModeLabel: "取り込みモード",
-    modeCreateNew: "新規データセットとして作成",
-    modeAppendExisting: "既存データセットへエピソードを追記",
-    logsTitle: "自動受信ログ",
-    logsDescription: "ロボットからの送信・バリデーション・登録履歴を確認します。",
-    colReceivedAt: "受信時刻",
-    colSourceKey: "送信元キー",
-    colDataset: "データセット",
-    colEpisodeCount: "エピソード数",
-    colLogStatus: "ステータス",
-    colDetail: "詳細",
-    logsEmpty: "自動受信履歴はまだありません。",
   },
 };

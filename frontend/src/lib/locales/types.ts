@@ -14,7 +14,6 @@ export interface LocaleMeta {
 
 export interface AppMessages {
   common: {
-    unimplemented: string;
     themeLabel: string;
     themeModeAria: string;
     themeSystem: string;
@@ -23,7 +22,6 @@ export interface AppMessages {
     cancel: string;
   };
   workspace: {
-    robotsNavLabel: string;
     collapseSidebar: string;
     expandSidebarTitle: string;
     collapseSidebarTitle: string;
@@ -248,8 +246,6 @@ export interface AppMessages {
     tabGeneral: string;
     members: {
       addSubtitle: string;
-      issueInviteButton: string;
-      inviteNotice: string;
       colUser: string;
       colRole: string;
       colJoined: string;
@@ -272,14 +268,11 @@ export interface AppMessages {
       deleteConfirmBody: string;
       selectAllAria: string;
       colDataset: string;
-      colDiskSize: string;
-      colSource: string;
       colReviewStatus: string;
       colCreator: string;
       colActions: string;
     };
     activity: {
-      bannerNotice: string;
       searchPlaceholder: string;
       filterAria: string;
       filterAll: string;
@@ -410,7 +403,6 @@ export interface AppMessages {
     backToWorkspace: string;
     identitySubtitle: string;
     groupAccess: string;
-    groupDeveloper: string;
     nav: {
       profile: string;
       account: string;
@@ -419,7 +411,6 @@ export interface AppMessages {
       language: string;
       sessions: string;
       storage: string;
-      tokens: string;
     };
     profile: {
       title: string;
@@ -593,7 +584,6 @@ export interface AppMessages {
       currentBrowser: string;
       currentBadge: string;
       signOut: string;
-      unimplementedNotice: string;
     };
     storage: {
       title: string;
@@ -651,77 +641,5 @@ export interface AppMessages {
       clearDialogConfirm: string;
       clearDialogError: string;
     };
-    tokens: {
-      title: string;
-      description: string;
-      generateButton: string;
-      generateNotice: string;
-      colNote: string;
-      colScopes: string;
-      colLastUsed: string;
-      colExpiration: string;
-      colAction: string;
-      emptyTitle: string;
-      emptyDesc: string;
-    };
-  };
-  settingsPage: {
-    title: string;
-    subtitle: string;
-    sectionGeneral: string;
-    sectionAccount: string;
-    sectionTokens: string;
-    generalTitle: string;
-    generalDescription: string;
-    autoPlayLabel: string;
-    autoPlayDescription: string;
-    showDeletedLabel: string;
-    showDeletedDescription: string;
-    playbackRateLabel: string;
-    playbackRateDescription: string;
-    languageLabel: string;
-    languageDescription: string;
-    accountTitle: string;
-    accountDescription: string;
-    usernameField: string;
-    displayNameField: string;
-    authModeField: string;
-    sessionExpiresField: string;
-    passwordChangeTitle: string;
-    passwordChangePlanned: string;
-    tokensTitle: string;
-    tokensDescription: string;
-    plannedBadge: string;
-    tokensPlannedNotice: string;
-  };
-  ingest: {
-    title: string;
-    subtitle: string;
-    previewBadge: string;
-    previewBanner: string;
-    keysTitle: string;
-    keysDescription: string;
-    issueKeyButton: string;
-    colKeyName: string;
-    colTargetTeam: string;
-    colScope: string;
-    colLastUsed: string;
-    colStatus: string;
-    keysEmpty: string;
-    rulesTitle: string;
-    rulesDescription: string;
-    targetTeamLabel: string;
-    ingestModeLabel: string;
-    modeCreateNew: string;
-    modeAppendExisting: string;
-    logsTitle: string;
-    logsDescription: string;
-    colReceivedAt: string;
-    colSourceKey: string;
-    colDataset: string;
-    colEpisodeCount: string;
-    colLogStatus: string;
-    colDetail: string;
-    logsEmpty: string;
   };
 }
