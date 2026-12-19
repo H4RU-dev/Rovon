@@ -81,146 +81,70 @@ docker compose up -d
 > ```
 > Then open `http://localhost:8080` in your browser.
 
+### Customizing Dataset & Cache Directories (External Drives / Separate Disks)
+
+By default, `./data/datasets` and `./data/.rovon_cache` are bind-mounted into the container. To keep large datasets on an external HDD/SSD and place the sprite/telemetry cache on a faster local SSD, configure these variables in `.env`:
+
+```dotenv
+ROVON_DATASETS_HOST_DIR=/mnt/external-ssd/rovon/datasets
+ROVON_CACHE_HOST_DIR=./data/.rovon_cache
+```
+
+- **Pre-create custom directories**: If a host path does not exist yet, Docker may create it owned by `root`. Run `mkdir -p` for those directories before running `docker compose up -d`.
+- **Symlink limitation**: Symlinks pointing outside the mounted host directory cannot be resolved inside the container; mount the target directory directly via `ROVON_DATASETS_HOST_DIR`.
+
+### Non-Root Execution (Linux UID / GID Alignment)
+
+For security and host file permission hygiene, the `app` container runs as a non-root user (`UID=1000` / `GID=1000` by default). On Linux, if your host user has a different UID or GID, set them in `.env` so files created under mounted directories remain owned by your user:
+
+```bash
+id -u  # check UID
+id -g  # check GID
+```
+
+```dotenv
+ROVON_UID=1001
+ROVON_GID=1001
+```
+
+Re-run `docker compose up -d` to apply (if existing directories already contain root-owned files, fix ownership with `sudo chown -R $(id -u):$(id -g) ./data/datasets ./data/.rovon_cache`).
+
 ---
 
-## Manual Setup (Local Environment)
+## Multi-User Collaborative Editing (LAN / Non-`localhost` Access)
 
-Follow these steps if you prefer to run Rovon directly on your host without Docker.
+Rovon listens on `0.0.0.0:8000` by default and serves both the web UI and API from a single port, so teammates on the same network can collaborate directly without opening `localhost` on the host machine.
 
-### Prerequisites
+### 1. Start the Host Server
 
-- **PostgreSQL** (running server with a created database and user)
-- **uv** (Python package & environment manager, Python 3.11–3.13; Backend pins `3.12` via `.python-version`)
-- **Node.js** 22+ (`22.12+` recommended) & **npm**
+1. Configure `.env` from `.env.example` and set a strong `POSTGRES_PASSWORD`. Keep `ROVON_DEV_AUTH_MODE=false` (the default) in shared environments.
+2. Start Rovon on the host machine:
+   ```bash
+   docker compose up -d
+   ```
+   *(Manual setups also bind to `0.0.0.0:8000` by default.)*
+3. Allow inbound TCP traffic on port **`8000`** (or your custom `ROVON_PORT`) in the host firewall / security group (e.g., on Ubuntu with `ufw`: `sudo ufw allow 8000/tcp`).
 
-Unless noted otherwise, run commands from the `Rovon/` repository root (paths are resolved relative to script locations and also work when invoked from other directories).
+### 2. Find the Host IP Address
 
-### 1. Set Up PostgreSQL and `DATABASE_URL`
+Run on the host machine:
 
-#### 1-1. Install and Start PostgreSQL
+- **Linux**: `hostname -I`
+- **macOS**: `ipconfig getifaddr en0` (Wi-Fi) or check System Settings → Network
+- **Windows**: `ipconfig` (check the IPv4 address)
 
-If PostgreSQL is not installed yet, install and start it for your OS:
+### 3. Connect from Other Machines
 
-- **Ubuntu / Debian**:
-  ```bash
-  sudo apt update && sudo apt install -y postgresql postgresql-contrib
-  sudo systemctl enable --now postgresql
-  ```
-- **macOS (Homebrew)**:
-  ```bash
-  brew install postgresql@16
-  brew services start postgresql@16
-  ```
-  *Note: If `psql` is not found, add `$(brew --prefix postgresql@16)/bin` to your `PATH`.*
-- **Windows**:
-  Install via the [official PostgreSQL installer](https://www.postgresql.org/download/windows/) or `winget`:
-  ```powershell
-  winget install PostgreSQL.PostgreSQL.16
-  ```
-- **Docker (alternative to local installation)**:
-  ```bash
-  docker run -d --name rovon-postgres \
-    -e POSTGRES_USER=rovon \
-    -e POSTGRES_PASSWORD=your_password \
-    -e POSTGRES_DB=rovon \
-    -p 5432:5432 \
-    -v rovon_pgdata:/var/lib/postgresql/data \
-    postgres:16
-  ```
-  *If using Docker, the user and database are created automatically, so you can skip step **1-2**.*
+- **Same LAN**: Open **`http://<host-ip>:8000`** (or `http://<host-ip>:<ROVON_PORT>`) in each collaborator's browser. Do **not** use `localhost` on client machines.
+- **Different Networks / Internet**: Use a VPN (e.g., Tailscale / WireGuard) or place an HTTPS reverse proxy (e.g., Nginx / Caddy) in front of Rovon instead of exposing plain HTTP directly. With `ROVON_COOKIE_SECURE=auto` (default), session cookies automatically enable the `Secure` flag over HTTPS (`X-Forwarded-Proto: https`).
+- *Note*: Because the built UI and `/api/*` share a single origin, you do **not** need to configure `ROVON_CORS_ORIGINS` or `VITE_API_URL`.
 
-#### 1-2. Create User and Database
+### 4. Set Up Accounts and Team Permissions
 
-For local installations, connect with `psql` and create the Rovon user and database (tables are created automatically when the backend starts):
-
-```bash
-# Ubuntu / Debian
-sudo -u postgres psql
-
-# macOS (Homebrew) / Windows
-psql postgres
-```
-
-Run the following SQL commands in `psql` (replace `'your_password'` with a strong password):
-
-```sql
-CREATE USER rovon WITH PASSWORD 'your_password';
-CREATE DATABASE rovon OWNER rovon;
-\q
-```
-
-#### 1-3. Configure `.env` and `DATABASE_URL`
-
-The backend automatically loads `.env` from the repository root on startup (shell environment variables take precedence). Copy [`.env.example`](./.env.example) to `.env` (ignored by Git) and configure `DATABASE_URL`:
-
-```bash
-cp .env.example .env
-```
-
-```text
-DATABASE_URL=postgresql+psycopg://<user>:<password>@<host>:<port>/<dbname>
-```
-
-- **Always use the `postgresql+psycopg://` scheme**: SQLAlchemy uses `psycopg` (v3). Using `postgresql://` or `postgres://` will fail looking for `psycopg2`.
-- **URL-encode reserved characters in passwords** (`%`, `@`, `:`, `/`, `?`, `#`, `&`, `+`, etc.):
-  ```bash
-  python3 -c "from urllib.parse import quote_plus; print(quote_plus('p@ss#word'))"
-  ```
-- **Example `.env`**:
-  ```dotenv
-  DATABASE_URL=postgresql+psycopg://rovon:your_password@localhost:5432/rovon
-  ```
-
-### 2. Install Backend Dependencies
-
-```bash
-uv sync --project backend
-```
-
-### 3. Build the Frontend UI
-
-```bash
-cd frontend
-npm install
-npm run build
-cd ..
-```
-
-This builds the static SPA bundle into `frontend/dist/`.
-
-### 4. Start the Rovon Server
-
-```bash
-# Start FastAPI (serves both /api/* and the built frontend UI on port 8000)
-uv run --project backend rovon
-
-# Equivalent explicit Uvicorn command:
-uv run --project backend uvicorn rovon_server.main:app --host 0.0.0.0 --port 8000
-```
-
-FastAPI listens on `0.0.0.0:8000` by default and serves both the static UI (`frontend/dist/`) and all `/api/*` endpoints from a single origin and port. Other machines on the same network can open `http://<server-ip>:8000` directly without CORS or proxy overhead (only port `8000` needs to be exposed).
-
-#### Frontend UI Development Mode (Hot Reload / HMR)
-
-When actively editing the frontend UI, keep the Backend running on `:8000` and start the Vite dev server on `:3000` (which proxies `/api/*` to `ROVON_BACKEND_URL`, default `http://127.0.0.1:8000`):
-
-```bash
-cd frontend
-npm run dev
-```
-
-### 5. Access URLs
-
-| Interface / API | Local Machine | LAN / Shared Server | Notes |
-| :--- | :--- | :--- | :--- |
-| **Rovon Web UI** | `http://localhost:8000` | `http://<server-ip>:8000` | Main 3-pane UI served directly by FastAPI (only port `8000` needed) |
-| **Backend API Docs (Swagger UI)** | `http://localhost:8000/docs` | `http://<server-ip>:8000/docs` | Full REST API reference (set `ROVON_ENABLE_DOCS=false` to disable) |
-| **Backend Health Check** | `http://localhost:8000/health` | `http://<server-ip>:8000/health` | Returns `{"status": "ok"}` |
-| **Frontend Dev Server (HMR only)** | `http://localhost:3000` | `http://<server-ip>:3000` | Optional hot-reload dev server via `npm run dev` |
-
-- **Live Dataset Updates & Team-Scoped Storage**: Imported datasets are stored in isolated per-team UUID paths (`./data/datasets/<team_id>/<dataset_id>`), so Personal, shared, and Default teams can independently import datasets with the same name without conflicts or cross-team existence leaks. Adding, removing, or updating datasets under `./data/datasets/` **does not require a server restart**—click **Rescan** in the top-right header (or call `POST /api/scan?team_id=...`) to refresh immediately.
-- **Schema Auto-Migration & Default Team Governance**: Existing PostgreSQL databases automatically migrate on server startup—creating `teams` and `team_members`, creating the shared `Default` team, assigning existing `datasets` to `Default`, and provisioning a `Personal` workspace for existing users. Newly registered users start on their `Personal` team and do **not** auto-join `Default` unless `ROVON_DEFAULT_TEAM_AUTO_JOIN=true` (which grants `viewer` access only). Designate the `Default` team owner explicitly via `ROVON_INITIAL_OWNER_USERNAME` or `uv run --project backend python -m rovon_server.team_cli set-default-owner <username>`.
-- **Fetching Hugging Face Datasets (Git LFS)**: If you `git clone` a dataset from Hugging Face Hub, run `git lfs pull` inside the dataset directory (or use `hf download`) so `.parquet` and `.mp4` files are not left as Git LFS pointers.
+1. Have each collaborator register and sign in with their own account.
+2. Create a shared team on the **Teams** page (or assign an owner to the built-in `Default` team via `ROVON_INITIAL_OWNER_USERNAME`).
+3. Add teammates by **username** and grant an edit-capable role (`editor` or `admin`; `viewer` is read-only).
+4. Import (or move) the dataset into that team. Collaborators can then open the same dataset simultaneously with live presence avatars, SSE updates, safe 3-way auto-merge for independent `task`/`clips` edits, and conflict resolution modals.
 
 ---
 
@@ -235,6 +159,9 @@ npm run dev
 | `ROVON_ENABLE_DOCS` | `true` | Enable Swagger UI (`/docs`), ReDoc (`/redoc`), and `/openapi.json` (set `false` to disable) |
 | `ROVON_DATASETS_DIR` | `<repo>/data/datasets` | Root directory for datasets (relative paths resolve from repository root) |
 | `ROVON_CACHE_DIR` | `<repo>/data/.rovon_cache` | Cache directory for lazy-generated camera sprite sheets and binary telemetry blocks |
+| `ROVON_DATASETS_HOST_DIR` | `./data/datasets` | **Docker Compose**: Host directory bind-mounted to `/app/data/datasets` |
+| `ROVON_CACHE_HOST_DIR` | `./data/.rovon_cache` | **Docker Compose**: Host directory bind-mounted to `/app/data/.rovon_cache` |
+| `ROVON_UID` / `ROVON_GID` | `1000` / `1000` | **Docker Compose**: Non-root user UID / GID used to run the `app` container |
 | `ROVON_BACKEND_URL` | `http://127.0.0.1:8000` | Backend URL targeted by the Vite dev server `/api` proxy (UI development HMR only) |
 | `ROVON_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Allowed CORS origins (used for Vite dev HMR or split-origin clients) |
 | `VITE_API_URL` | `""` (same-origin `/api/*`) | Set only when connecting a split-origin frontend build directly to a separate backend origin |
@@ -261,9 +188,85 @@ npm run dev
 
 ---
 
-## Development & Testing
+## Developer Setup (Local Development & Testing)
 
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for architecture guidelines and contribution details.
+When developing or debugging Rovon, a **hybrid setup (PostgreSQL in Docker + Backend/Frontend locally)** is recommended for fast iteration without rebuilding containers. See [CONTRIBUTING.md](./CONTRIBUTING.md) for architecture guidelines and contribution details.
+
+### Prerequisites
+
+- **PostgreSQL** (via Docker or a local installation)
+- **uv** (Python package & environment manager, Python 3.11–3.13; Backend pins `3.12` via `.python-version`)
+- **Node.js** 22+ (`22.12+` recommended) & **npm**
+
+Unless noted otherwise, run commands from the `Rovon/` repository root.
+
+### 1. Start PostgreSQL and Configure `DATABASE_URL`
+
+- **Hybrid setup (recommended: PostgreSQL in Docker only)**:
+  ```bash
+  docker run -d --name rovon-postgres \
+    -e POSTGRES_USER=rovon \
+    -e POSTGRES_PASSWORD=your_password \
+    -e POSTGRES_DB=rovon \
+    -p 5432:5432 \
+    -v rovon_pgdata:/var/lib/postgresql/data \
+    postgres:16
+  ```
+- **Or install PostgreSQL locally**:
+  - Ubuntu / Debian: `sudo apt update && sudo apt install -y postgresql postgresql-contrib && sudo systemctl enable --now postgresql`
+  - macOS (Homebrew): `brew install postgresql@16 && brew services start postgresql@16`
+  - Windows: [Official PostgreSQL installer](https://www.postgresql.org/download/windows/) or `winget install PostgreSQL.PostgreSQL.16`
+  - Then create the user and DB in `psql` (Ubuntu: `sudo -u postgres psql`; macOS/Windows: `psql postgres`):
+    ```sql
+    CREATE USER rovon WITH PASSWORD 'your_password';
+    CREATE DATABASE rovon OWNER rovon;
+    \q
+    ```
+
+Copy [`.env.example`](./.env.example) to `.env` and set `DATABASE_URL` (always use `postgresql+psycopg://` and URL-encode reserved characters such as `%`, `@`, `:`, `/`, `?`, `#`, `&`, `+`):
+
+```bash
+cp .env.example .env
+```
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://rovon:your_password@localhost:5432/rovon
+```
+
+### 2. Install Dependencies, Run Server, and HMR Mode
+
+```bash
+# Install backend dependencies
+uv sync --project backend
+
+# Install frontend dependencies & build SPA (for single-port :8000 serving)
+cd frontend && npm install && npm run build && cd ..
+
+# Start backend (serves /api/* and built SPA on :8000)
+uv run --project backend rovon
+```
+
+While editing the frontend UI, keep the Backend running on `:8000` and start the Vite dev server (HMR on `:3000`) in a separate terminal:
+
+```bash
+cd frontend
+npm run dev
+```
+
+### 3. Access URLs
+
+| Interface / API | Local Machine | LAN / Shared Server | Notes |
+| :--- | :--- | :--- | :--- |
+| **Rovon Web UI** | `http://localhost:8000` | `http://<server-ip>:8000` | Main 3-pane UI served directly by FastAPI (only port `8000` needed) |
+| **Backend API Docs (Swagger UI)** | `http://localhost:8000/docs` | `http://<server-ip>:8000/docs` | Full REST API reference (set `ROVON_ENABLE_DOCS=false` to disable) |
+| **Backend Health Check** | `http://localhost:8000/health` | `http://<server-ip>:8000/health` | Returns `{"status": "ok"}` |
+| **Frontend Dev Server (HMR only)** | `http://localhost:3000` | `http://<server-ip>:3000` | Optional hot-reload dev server via `npm run dev` |
+
+- **Live Dataset Updates**: Changes under `./data/datasets/<team_id>/<dataset_id>` do not require a server restart—click **Rescan** in the top-right header (or call `POST /api/scan?team_id=...`).
+- **Auto-Migration & Default Team**: Tables and migrations apply automatically on startup. Assign the `Default` team owner via `ROVON_INITIAL_OWNER_USERNAME` or `uv run --project backend python -m rovon_server.team_cli set-default-owner <username>`.
+- **Fetching Hugging Face Datasets (Git LFS)**: If you `git clone` a dataset from Hugging Face Hub, run `git lfs pull` (or use `hf download`).
+
+### 4. Tests & Verification
 
 ```bash
 cd backend && uv run ruff check src tests && uv run python -m unittest discover -s tests

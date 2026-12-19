@@ -81,146 +81,70 @@ docker compose up -d
 > ```
 > 変更後は `http://localhost:8080` でアクセスできます。
 
+### データセット保存先・キャッシュ先の変更（別ディスク / 外付けストレージ）
+
+デフォルトでは `./data/datasets` と `./data/.rovon_cache` がコンテナ内にバインドマウントされます。大容量のデータセットを外付け HDD/SSD に置き、キャッシュだけを高速なローカル SSD に分離したい場合は、`.env` に以下を設定してください：
+
+```dotenv
+ROVON_DATASETS_HOST_DIR=/mnt/external-ssd/rovon/datasets
+ROVON_CACHE_HOST_DIR=./data/.rovon_cache
+```
+
+- **事前にディレクトリを作成する**: 指定したパスがホスト上に存在しない場合、Docker が `root` 所有で自動作成してしまうことがあります。`docker compose up -d` の前に `mkdir -p` で作成してください。
+- **シンボリックリンクの注意**: ホスト側のマウント外のパスを指すシンボリックリンクはコンテナ内から辿れないため、対象ディレクトリを直接 `ROVON_DATASETS_HOST_DIR` に指定してください。
+
+### 非 root 実行（Linux での UID / GID 合わせ）
+
+`app` コンテナはセキュリティとホスト側ファイルの権限保護のため、非 root ユーザー（デフォルト `UID=1000` / `GID=1000`）で実行されます。Linux 環境でご自身のユーザーの UID / GID が `1000` 以外の場合は、`.env` に以下を設定して所有者を一致させてください：
+
+```bash
+id -u  # UID を確認
+id -g  # GID を確認
+```
+
+```dotenv
+ROVON_UID=1001
+ROVON_GID=1001
+```
+
+設定後は `docker compose up -d` で反映されます（既存ディレクトリに root 所有のファイルがある場合は `sudo chown -R $(id -u):$(id -g) ./data/datasets ./data/.rovon_cache` 等で所有者を変更してください）。
+
 ---
 
-## 手動セットアップ（ローカル環境）
+## 複数人での同時編集（LAN / `localhost` 以外からの接続）
 
-Docker を使わずにローカル環境へ直接構築する手順です。
+Rovon はデフォルトで `0.0.0.0:8000` で待ち受け、Web UI と API を単一ポートから配信するため、同一ネットワーク内の別 PC からホストの IP アドレスを指定するだけで複数人同時編集ができます。
 
-### 動作要件
+### 1. ホスト（サーバー）側を起動する
 
-- **PostgreSQL**（起動済みのサーバーと作成済みのデータベース・接続ユーザー）
-- **uv**（Python パッケージ & 環境マネージャ、Python 3.11–3.13 / Backend は `.python-version` で `3.12` を指定）
-- **Node.js** 22 以上（22.12 以降推奨） & **npm**
+1. `.env.example` を `.env` にコピーし、共有環境向けに `POSTGRES_PASSWORD` を強力なパスワードへ変更します（`ROVON_DEV_AUTH_MODE=false` のままにします）。
+2. ホストマシンで Rovon を起動します：
+   ```bash
+   docker compose up -d
+   ```
+   ※ 手動セットアップ時もデフォルトで `0.0.0.0:8000` で待ち受けます。
+3. ホストのファイアウォール等で TCP ポート **`8000`**（`ROVON_PORT` 変更時はそのポート）の受信を許可します（例: Ubuntu `ufw` の場合は `sudo ufw allow 8000/tcp`）。
 
-特記がない限り、コマンドは `Rovon/` ディレクトリ直下で実行してください（パスはスクリプト自身の位置を基準に実行時解決されるため、別ディレクトリから実行しても動作します）。
+### 2. ホストの IP アドレスを確認する
 
-### 1. PostgreSQL の導入と接続設定（`DATABASE_URL`）
+ホストマシンで以下を実行し、LAN 側の IP アドレスを確認します：
 
-#### 1-1. PostgreSQL のインストールと起動
+- **Linux**: `hostname -I`
+- **macOS**: `ipconfig getifaddr en0`（Wi-Fi の場合）またはシステム設定 → ネットワーク
+- **Windows**: `ipconfig`（IPv4 アドレスを確認）
 
-まだ PostgreSQL がインストールされていない場合は、お使いの環境に合わせて導入・起動してください。
+### 3. 別 PC（共同編集者）から接続する
 
-- **Ubuntu / Debian**:
-  ```bash
-  sudo apt update && sudo apt install -y postgresql postgresql-contrib
-  sudo systemctl enable --now postgresql
-  ```
-- **macOS (Homebrew)**:
-  ```bash
-  brew install postgresql@16
-  brew services start postgresql@16
-  ```
-  ※ `psql` コマンドが見つからない場合は `PATH` に `$(brew --prefix postgresql@16)/bin` を追加してください。
-- **Windows**:
-  [PostgreSQL 公式インストーラ](https://www.postgresql.org/download/windows/) から導入するか、`winget` でインストールします：
-  ```powershell
-  winget install PostgreSQL.PostgreSQL.16
-  ```
-- **Docker（ローカル環境へ直接インストールしたくない場合）**:
-  ```bash
-  docker run -d --name rovon-postgres \
-    -e POSTGRES_USER=rovon \
-    -e POSTGRES_PASSWORD=your_password \
-    -e POSTGRES_DB=rovon \
-    -p 5432:5432 \
-    -v rovon_pgdata:/var/lib/postgresql/data \
-    postgres:16
-  ```
-  ※ Docker で起動した場合はユーザー・DB も同時に作成されるため、次の **1-2** はスキップできます。
+- **同一 LAN 内**: 各メンバーのブラウザで **`http://<ホストのIPアドレス>:8000`**（`ROVON_PORT` 変更時は `:<ROVON_PORT>`）を開きます。クライアント PC 側では `localhost` ではなくホストの IP アドレスを使用してください。
+- **別ネットワーク / インターネット越し**: HTTP を直接公開せず、VPN（Tailscale / WireGuard 等）または HTTPS 対応リバースプロキシ（Nginx / Caddy 等）経由で接続してください。`ROVON_COOKIE_SECURE=auto`（既定）により、HTTPS（`X-Forwarded-Proto: https`）ではセッション Cookie の `Secure` 属性が自動で有効になります。
+- ※ 単一オリジン配信のため、`ROVON_CORS_ORIGINS` や `VITE_API_URL` の設定は不要です。
 
-#### 1-2. ユーザーとデータベースの作成
+### 4. アカウント作成とチーム権限の設定
 
-OS へ直接インストールした場合は、`psql` に接続して Rovon 用のユーザーとデータベースを作成します（テーブル自体はサーバー起動時に自動作成されます）。
-
-```bash
-# Ubuntu / Debian の場合
-sudo -u postgres psql
-
-# macOS (Homebrew) / Windows の場合
-psql postgres
-```
-
-`psql` プロンプト上で以下を実行します（`'your_password'` は任意のパスワードに変更してください）：
-
-```sql
-CREATE USER rovon WITH PASSWORD 'your_password';
-CREATE DATABASE rovon OWNER rovon;
-\q
-```
-
-#### 1-3. `.env` の作成と `DATABASE_URL` 設定
-
-Backend は起動時にリポジトリルートの `.env` を自動で読み込みます（シェル環境変数が設定されている場合はそちらが優先されます）。[`.env.example`](./.env.example) を `.env` にコピー（`.gitignore` 対象）して `DATABASE_URL` を設定してください：
-
-```bash
-cp .env.example .env
-```
-
-```text
-DATABASE_URL=postgresql+psycopg://<user>:<password>@<host>:<port>/<dbname>
-```
-
-- **スキームは必ず `postgresql+psycopg://` を指定する**: SQLAlchemy で `psycopg`（v3）を使うため、プレフィックスが必須です。`postgresql://` や `postgres://` のままにすると `psycopg2` を探してエラーになります。
-- **パスワードに URL 予約文字（`%`, `@`, `:`, `/`, `?`, `#`, `&`, `+` 等）が含まれる場合は URL エンコードする**:
-  ```bash
-  python3 -c "from urllib.parse import quote_plus; print(quote_plus('p@ss#word'))"
-  ```
-- **`.env` の記述例**:
-  ```dotenv
-  DATABASE_URL=postgresql+psycopg://rovon:your_password@localhost:5432/rovon
-  ```
-
-### 2. Backend 依存パッケージのインストール
-
-```bash
-uv sync --project backend
-```
-
-### 3. Frontend UI のビルド
-
-```bash
-cd frontend
-npm install
-npm run build
-cd ..
-```
-
-静的 SPA バンドルが `frontend/dist/` へ生成されます。
-
-### 4. Rovon サーバーの起動
-
-```bash
-# FastAPI を起動（ポート 8000 で /api/* とビルド済み Frontend UI の両方を配信）
-uv run --project backend rovon
-
-# uvicorn を直接指定する場合:
-uv run --project backend uvicorn rovon_server.main:app --host 0.0.0.0 --port 8000
-```
-
-FastAPI はデフォルトで `0.0.0.0:8000` で待ち受け、静的 UI（`frontend/dist/`）と `/api/*` API の両方を単一オリジン・単一ポートで配信します。同一ネットワーク内の PC から `http://<サーバIP>:8000` をそのまま開け、プロキシ層や CORS 設定なしで動作します（外部公開が必要なポートは `8000` 番のみです）。
-
-#### Frontend UI 開発モード（ホットリロード / HMR）
-
-フロントエンドの UI を編集しながら開発する場合は、Backend（`:8000`）を起動した状態で Vite 開発サーバー（`:3000`、`/api/*` を `ROVON_BACKEND_URL` デフォルト `http://127.0.0.1:8000` へ転送）を起動します：
-
-```bash
-cd frontend
-npm run dev
-```
-
-### 5. アクセス URL
-
-| 画面 / API | ローカル PC | 社内 LAN / 共有サーバー | 備考 |
-| :--- | :--- | :--- | :--- |
-| **Rovon Web 画面** | `http://localhost:8000` | `http://<サーバIP>:8000` | FastAPI が直接配信するメイン 3 ペイン画面（ポート `8000` のみ開放） |
-| **Backend API ドキュメント (Swagger UI)** | `http://localhost:8000/docs` | `http://<サーバIP>:8000/docs` | 全 REST API 仕様を確認可能（`ROVON_ENABLE_DOCS=false` で無効化可） |
-| **Backend ヘルスチェック** | `http://localhost:8000/health` | `http://<サーバIP>:8000/health` | `{"status": "ok"}` を返却 |
-| **Frontend 開発サーバー (HMR 専用)** | `http://localhost:3000` | `http://<サーバIP>:3000` | `npm run dev` 起動時のみ使用 |
-
-- **運用中のデータセット更新とチーム別ディレクトリ分離**: インポートしたデータセットはチーム単位の UUID パス（`./data/datasets/<team_id>/<dataset_id>`）へ分離保存されるため、個人・チーム・共有ワークスペースで同名データセットを衝突や他チーム存在漏洩なく独立して管理できます。`./data/datasets/` 配下の追加・削除・更新も **サーバー再起動は不要** で、ヘッダー右上の **Rescan** ボタン（または `POST /api/scan?team_id=...`）で即時リフレッシュされます。
-- **既存 DB への自動マイグレーションと Default チーム運用**: 既存の PostgreSQL DB を使用している場合でも、サーバー起動時に `teams` / `team_members` テーブル作成、共有 `Default` チーム作成、既存データセットの移行、および既存ユーザーの `Personal` チーム作成が自動実行されます。新規登録ユーザーは原則 `Personal` チームから開始し、`Default` チームには自動参加しません（`ROVON_DEFAULT_TEAM_AUTO_JOIN=true` 指定時のみ `viewer` 権限で自動参加）。`Default` チームのオーナーは環境変数 `ROVON_INITIAL_OWNER_USERNAME` または CLI（`uv run --project backend python -m rovon_server.team_cli set-default-owner <username>`）で明示指定します。
-- **Hugging Face データセットの取得（Git LFS）**: Hugging Face Hub から `git clone` した場合は `git lfs pull` を実行するか `hf download` で取得し、`.parquet` / `.mp4` がポインタファイルのままにならないようにしてください。
+1. 各メンバーがそれぞれ自分のアカウントを登録・ログインします。
+2. **Teams** 画面で共有チームを作成します（既存の共有 `Default` チームを使う場合は `ROVON_INITIAL_OWNER_USERNAME` でオーナーを指定）。
+3. チームにメンバーを**ユーザー名指定**で追加し、`editor` または `admin` など編集可能なロールを付与します（`viewer` は閲覧専用）。
+4. 対象データセットをそのチームへインポート（または移動）すれば、同じデータセットを同時に開いてプレゼンス表示・SSE 自動同期・3-Way 自動マージ・競合差分モーダル付きで同時編集できます。
 
 ---
 
@@ -235,6 +159,9 @@ npm run dev
 | `ROVON_ENABLE_DOCS` | `true` | Swagger UI（`/docs`）・ReDoc（`/redoc`）・`/openapi.json` を公開するかどうか（`false` で無効化） |
 | `ROVON_DATASETS_DIR` | `<repo>/data/datasets` | データセット格納ディレクトリ（相対パスはリポジトリルート基準） |
 | `ROVON_CACHE_DIR` | `<repo>/data/.rovon_cache` | 遅延生成されるカメラ用スプライトシートおよびバイナリテレメトリブロックのキャッシュディレクトリ |
+| `ROVON_DATASETS_HOST_DIR` | `./data/datasets` | **Docker Compose 用**: コンテナ内 `/app/data/datasets` にバインドマウントするホスト側ディレクトリ |
+| `ROVON_CACHE_HOST_DIR` | `./data/.rovon_cache` | **Docker Compose 用**: コンテナ内 `/app/data/.rovon_cache` にバインドマウントするホスト側ディレクトリ |
+| `ROVON_UID` / `ROVON_GID` | `1000` / `1000` | **Docker Compose 用**: `app` コンテナを実行する非 root ユーザーの UID / GID |
 | `ROVON_BACKEND_URL` | `http://127.0.0.1:8000` | Vite 開発サーバーの `/api` プロキシ先 Backend URL（UI 開発 HMR 時のみ使用） |
 | `ROVON_CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | 許可する CORS オリジン（Vite 開発 HMR や別オリジン構成時のみ使用） |
 | `VITE_API_URL` | `""`（同一オリジン `/api/*`） | Frontend ビルドを別オリジンの Backend へ直接接続する場合のみ指定 |
@@ -261,9 +188,85 @@ npm run dev
 
 ---
 
-## 開発・テスト
+## 開発者向け（ローカル開発・テスト）
 
-テストの実行方法やコントリビュート手順については [CONTRIBUTING.md](./CONTRIBUTING.md) を参照してください。
+Rovon のコードを開発・デバッグする場合は、リビルド不要で高速に反復できるよう **ハイブリッド構成（PostgreSQL だけ Docker ＋ Backend/Frontend はローカル実行）** を推奨します。アーキテクチャ規約やコントリビュート手順の詳細は [CONTRIBUTING.md](./CONTRIBUTING.md) を参照してください。
+
+### 動作要件
+
+- **PostgreSQL**（Docker またはローカルに起動済みのサーバー）
+- **uv**（Python パッケージ & 環境マネージャ、Python 3.11–3.13 / Backend は `.python-version` で `3.12` を指定）
+- **Node.js** 22 以上（22.12 以降推奨） & **npm**
+
+特記がない限り、コマンドは `Rovon/` ディレクトリ直下で実行してください。
+
+### 1. PostgreSQL の起動と `DATABASE_URL` 設定
+
+- **ハイブリッド構成（おすすめ・Docker で DB のみ起動）**:
+  ```bash
+  docker run -d --name rovon-postgres \
+    -e POSTGRES_USER=rovon \
+    -e POSTGRES_PASSWORD=your_password \
+    -e POSTGRES_DB=rovon \
+    -p 5432:5432 \
+    -v rovon_pgdata:/var/lib/postgresql/data \
+    postgres:16
+  ```
+- **ローカルへ直接インストールする場合**:
+  - Ubuntu / Debian: `sudo apt update && sudo apt install -y postgresql postgresql-contrib && sudo systemctl enable --now postgresql`
+  - macOS (Homebrew): `brew install postgresql@16 && brew services start postgresql@16`
+  - Windows: [PostgreSQL 公式インストーラ](https://www.postgresql.org/download/windows/) または `winget install PostgreSQL.PostgreSQL.16`
+  - インストール後、`psql`（Ubuntu: `sudo -u postgres psql` / macOS・Windows: `psql postgres`）でユーザーと DB を作成：
+    ```sql
+    CREATE USER rovon WITH PASSWORD 'your_password';
+    CREATE DATABASE rovon OWNER rovon;
+    \q
+    ```
+
+[`.env.example`](./.env.example) を `.env` にコピーし、`DATABASE_URL` を設定します（スキームは必ず `postgresql+psycopg://` を使用し、パスワードに `%`, `@`, `:`, `/`, `?`, `#`, `&`, `+` 等が含まれる場合は URL エンコードしてください）：
+
+```bash
+cp .env.example .env
+```
+
+```dotenv
+DATABASE_URL=postgresql+psycopg://rovon:your_password@localhost:5432/rovon
+```
+
+### 2. 依存インストール・起動・HMR 開発モード
+
+```bash
+# Backend 依存インストール
+uv sync --project backend
+
+# Frontend 依存インストール & 本番ビルド（単一ポート :8000 配信用）
+cd frontend && npm install && npm run build && cd ..
+
+# Backend 起動（:8000 で /api/* とビルド済み SPA を配信）
+uv run --project backend rovon
+```
+
+フロントエンドを編集しながら開発する場合は、上記 Backend（`:8000`）を起動した状態で別ターミナルから Vite HMR 開発サーバー（`:3000`）を起動します：
+
+```bash
+cd frontend
+npm run dev
+```
+
+### 3. アクセス URL
+
+| 画面 / API | ローカル PC | 社内 LAN / 共有サーバー | 備考 |
+| :--- | :--- | :--- | :--- |
+| **Rovon Web 画面** | `http://localhost:8000` | `http://<サーバIP>:8000` | FastAPI が直接配信するメイン 3 ペイン画面（ポート `8000` のみ開放） |
+| **Backend API ドキュメント (Swagger UI)** | `http://localhost:8000/docs` | `http://<サーバIP>:8000/docs` | 全 REST API 仕様を確認可能（`ROVON_ENABLE_DOCS=false` で無効化可） |
+| **Backend ヘルスチェック** | `http://localhost:8000/health` | `http://<サーバIP>:8000/health` | `{"status": "ok"}` を返却 |
+| **Frontend 開発サーバー (HMR 専用)** | `http://localhost:3000` | `http://<サーバIP>:3000` | `npm run dev` 起動時のみ使用 |
+
+- **運用中のデータセット更新**: `./data/datasets/<team_id>/<dataset_id>` 配下の変更はサーバー再起動不要で、ヘッダー右上の **Rescan**（または `POST /api/scan?team_id=...`）で反映されます。
+- **自動マイグレーションと Default チーム**: 起動時にテーブル作成・移行が自動実行されます。`Default` チームのオーナーは `ROVON_INITIAL_OWNER_USERNAME` または `uv run --project backend python -m rovon_server.team_cli set-default-owner <username>` で指定できます。
+- **Hugging Face データセットの取得（Git LFS）**: `git clone` した場合は `git lfs pull` を実行するか `hf download` を使用してください。
+
+### 4. テスト・検証コマンド
 
 ```bash
 cd backend && uv run ruff check src tests && uv run python -m unittest discover -s tests

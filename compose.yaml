@@ -19,6 +19,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    # Run as non-root; set ROVON_UID / ROVON_GID in .env to match your host user on Linux
+    user: "${ROVON_UID:-1000}:${ROVON_GID:-1000}"
     restart: unless-stopped
     depends_on:
       db:
@@ -41,7 +43,8 @@ services:
       ROVON_DEFAULT_TEAM_AUTO_JOIN: ${ROVON_DEFAULT_TEAM_AUTO_JOIN:-false}
       ROVON_INITIAL_OWNER_USERNAME: ${ROVON_INITIAL_OWNER_USERNAME:-}
     volumes:
-      - ./data:/app/data
+      - "${ROVON_DATASETS_HOST_DIR:-./data/datasets}:/app/data/datasets"
+      - "${ROVON_CACHE_HOST_DIR:-./data/.rovon_cache}:/app/data/.rovon_cache"
     healthcheck:
       test:
         [
